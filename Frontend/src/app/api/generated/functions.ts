@@ -321,6 +321,18 @@ export type { LocalProductImage$Params as LocalProductImage$Params } from './fn/
 export { localProductImage as localProductImage } from './fn/local-media-controller/local-product-image';
 export type { Get2$Params as Get2$Params } from './fn/public-grouping-controller/get-2';
 export { get2 as get2 } from './fn/public-grouping-controller/get-2';
+export type { PlatformSubscriptions$Params as PlatformSubscriptions$Params } from './fn/platform-admin-controller/platform-subscriptions';
+export { platformSubscriptions as platformSubscriptions } from './fn/platform-admin-controller/platform-subscriptions';
+export type { PlatformSubscriptionAnalytics$Params as PlatformSubscriptionAnalytics$Params } from './fn/platform-admin-controller/platform-subscription-analytics';
+export { platformSubscriptionAnalytics as platformSubscriptionAnalytics } from './fn/platform-admin-controller/platform-subscription-analytics';
+export type { PlatformOverview$Params as PlatformOverview$Params } from './fn/platform-admin-controller/platform-overview';
+export { platformOverview as platformOverview } from './fn/platform-admin-controller/platform-overview';
+export type { PlatformOrganizations$Params as PlatformOrganizations$Params } from './fn/platform-admin-controller/platform-organizations';
+export { platformOrganizations as platformOrganizations } from './fn/platform-admin-controller/platform-organizations';
+export type { PlatformOrganizationDetail$Params as PlatformOrganizationDetail$Params } from './fn/platform-admin-controller/platform-organization-detail';
+export { platformOrganizationDetail as platformOrganizationDetail } from './fn/platform-admin-controller/platform-organization-detail';
+export type { PlatformAdminAccess$Params as PlatformAdminAccess$Params } from './fn/platform-admin-controller/platform-admin-access';
+export { platformAdminAccess as platformAdminAccess } from './fn/platform-admin-controller/platform-admin-access';
 export type { SupplierSummary$Params as SupplierSummary$Params } from './fn/supplier-summary-controller/supplier-summary';
 export { supplierSummary as supplierSummary } from './fn/supplier-summary-controller/supplier-summary';
 export type { BusinessAnalytics$Params as BusinessAnalytics$Params } from './fn/business-analytics-controller/business-analytics';

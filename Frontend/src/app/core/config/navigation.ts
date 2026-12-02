@@ -16,8 +16,8 @@ export const navigation = [
     shortLabel: 'Groupages',
     icon: 'group',
     section: 'work',
-    mobile: 'primary',
-    mobileOrder: 1,
+    mobile: 'secondary',
+    mobileOrder: 2,
   },
   {
     path: '/app/vente-directe',
@@ -26,7 +26,7 @@ export const navigation = [
     icon: 'store',
     section: 'work',
     mobile: 'secondary',
-    mobileOrder: 6,
+    mobileOrder: 1,
   },
   {
     path: '/app/orders',
@@ -35,21 +35,21 @@ export const navigation = [
     icon: 'orders',
     section: 'work',
     mobile: 'primary',
-    mobileOrder: 2,
+    mobileOrder: 1,
   },
   {
     path: '/app/products',
-    label: 'Produits',
-    shortLabel: 'Produits',
+    label: 'Catalogue',
+    shortLabel: 'Catalogue',
     icon: 'box',
     section: 'work',
-    mobile: 'primary',
-    mobileOrder: 3,
+    mobile: 'secondary',
+    mobileOrder: 0,
   },
   {
     path: '/app/paiements',
-    label: 'Paiements',
-    shortLabel: 'Paiements',
+    label: 'Encaissements',
+    shortLabel: 'Encaissements',
     icon: 'card',
     section: 'finance',
     mobile: 'secondary',
@@ -57,12 +57,12 @@ export const navigation = [
   },
   {
     path: '/app/versements',
-    label: 'Mes versements',
-    shortLabel: 'Versements',
+    label: 'Finances',
+    shortLabel: 'Finances',
     icon: 'card',
     section: 'finance',
-    mobile: 'secondary',
-    mobileOrder: 2,
+    mobile: 'primary',
+    mobileOrder: 3,
   },
   {
     path: '/app/statistiques',
@@ -94,9 +94,9 @@ export const navigation = [
 ] as const;
 
 export const navigationSections = [
-  { id: 'work', label: 'Espace de travail' },
-  { id: 'finance', label: 'Finances et analyse' },
-  { id: 'shop', label: 'Boutique' },
+  { id: 'work', label: 'Ma boutique' },
+  { id: 'finance', label: 'Gestion' },
+  { id: 'shop', label: 'Mon compte' },
 ] as const;
 
 export const sidebarNavigation = navigationSections.map((section) => ({
@@ -104,8 +104,9 @@ export const sidebarNavigation = navigationSections.map((section) => ({
   items: navigation.filter((item) => item.section === section.id),
 }));
 
-export const primaryMobileNavigation = navigation
+export const primaryMobileNavigation = [...navigation
   .filter((item) => item.mobile === 'primary')
+  , { path: '/app/ventes', label: 'Ventes', shortLabel: 'Ventes', icon: 'bag', mobileOrder: 2 }]
   .sort((a, b) => a.mobileOrder - b.mobileOrder);
 export const secondaryMobileNavigation = navigation
   .filter((item) => item.mobile === 'secondary')

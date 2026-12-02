@@ -12804,6 +12804,492 @@
         "security" : [ ]
       }
     },
+    "/api/platform/admin/subscriptions" : {
+      "get" : {
+        "tags" : [ "platform-admin-controller" ],
+        "operationId" : "platformSubscriptions",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "dueBefore",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformOrganizationPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/platform/admin/subscriptions/analytics" : {
+      "get" : {
+        "tags" : [ "platform-admin-controller" ],
+        "operationId" : "platformSubscriptionAnalytics",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "interval",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "MONTH"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformSubscriptionAnalytics"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/platform/admin/overview" : {
+      "get" : {
+        "tags" : [ "platform-admin-controller" ],
+        "operationId" : "platformOverview",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformOverview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/platform/admin/organizations" : {
+      "get" : {
+        "tags" : [ "platform-admin-controller" ],
+        "operationId" : "platformOrganizations",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "subscriptionStatus",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformOrganizationPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/platform/admin/organizations/{id}" : {
+      "get" : {
+        "tags" : [ "platform-admin-controller" ],
+        "operationId" : "platformOrganizationDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformOrganizationDetail"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/platform/admin/access" : {
+      "get" : {
+        "tags" : [ "platform-admin-controller" ],
+        "operationId" : "platformAdminAccess",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformAdminAccess"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
     "/api/organizations/{organizationId}" : {
       "get" : {
         "tags" : [ "organization-controller" ],
@@ -18188,13 +18674,13 @@
           "charset" : {
             "type" : "string"
           },
-          "inline" : {
+          "attachment" : {
             "type" : "boolean"
           },
           "formData" : {
             "type" : "boolean"
           },
-          "attachment" : {
+          "inline" : {
             "type" : "boolean"
           }
         }
@@ -18202,29 +18688,16 @@
       "HttpHeaders" : {
         "type" : "object",
         "properties" : {
-          "connection" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
+          "empty" : {
+            "type" : "boolean"
           },
-          "ifModifiedSince" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "contentType" : {
-            "$ref" : "#/components/schemas/MediaType"
-          },
-          "contentLength" : {
-            "type" : "integer",
-            "format" : "int64"
+          "location" : {
+            "type" : "string",
+            "format" : "uri"
           },
           "host" : {
             "type" : "object",
             "properties" : {
-              "hostString" : {
-                "type" : "string"
-              },
               "address" : {
                 "type" : "object",
                 "properties" : {
@@ -18282,15 +18755,11 @@
               },
               "hostName" : {
                 "type" : "string"
+              },
+              "hostString" : {
+                "type" : "string"
               }
             }
-          },
-          "empty" : {
-            "type" : "boolean"
-          },
-          "location" : {
-            "type" : "string",
-            "format" : "uri"
           },
           "all" : {
             "type" : "object",
@@ -18307,23 +18776,9 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "accept" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/MediaType"
-            }
-          },
-          "ifNoneMatch" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "acceptCharset" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
+          "contentLength" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "acceptLanguageAsLocales" : {
             "type" : "array",
@@ -18331,17 +18786,40 @@
               "type" : "string"
             }
           },
+          "accessControlMaxAge" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contentDisposition" : {
+            "$ref" : "#/components/schemas/ContentDisposition"
+          },
+          "ifUnmodifiedSince" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "origin" : {
+            "type" : "string"
+          },
           "cacheControl" : {
             "type" : "string"
+          },
+          "acceptCharset" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "connection" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "range" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/HttpRange"
             }
-          },
-          "origin" : {
-            "type" : "string"
           },
           "allow" : {
             "uniqueItems" : true,
@@ -18350,12 +18828,27 @@
               "$ref" : "#/components/schemas/HttpMethod"
             }
           },
+          "ifMatch" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accept" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MediaType"
+            }
+          },
           "etag" : {
             "type" : "string"
           },
           "expires" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "pragma" : {
+            "type" : "string"
           },
           "upgrade" : {
             "type" : "string"
@@ -18366,23 +18859,15 @@
               "type" : "string"
             }
           },
-          "ifMatch" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "pragma" : {
-            "type" : "string"
-          },
-          "contentDisposition" : {
-            "$ref" : "#/components/schemas/ContentDisposition"
-          },
           "acceptPatch" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/MediaType"
             }
+          },
+          "bearerAuth" : {
+            "type" : "string",
+            "writeOnly" : true
           },
           "acceptLanguage" : {
             "type" : "array",
@@ -18406,26 +18891,17 @@
           "contentLanguage" : {
             "type" : "string"
           },
-          "bearerAuth" : {
-            "type" : "string",
-            "writeOnly" : true
-          },
-          "accessControlMaxAge" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "ifUnmodifiedSince" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "accessControlAllowCredentials" : {
-            "type" : "boolean"
-          },
-          "accessControlAllowHeaders" : {
+          "ifNoneMatch" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
+          },
+          "accessControlAllowCredentials" : {
+            "type" : "boolean"
+          },
+          "accessControlRequestMethod" : {
+            "$ref" : "#/components/schemas/HttpMethod"
           },
           "accessControlAllowMethods" : {
             "type" : "array",
@@ -18433,13 +18909,13 @@
               "$ref" : "#/components/schemas/HttpMethod"
             }
           },
-          "accessControlAllowOrigin" : {
-            "type" : "string"
-          },
-          "accessControlRequestMethod" : {
-            "$ref" : "#/components/schemas/HttpMethod"
-          },
           "accessControlExposeHeaders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accessControlAllowHeaders" : {
             "type" : "array",
             "items" : {
               "type" : "string"
@@ -18450,6 +18926,16 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "accessControlAllowOrigin" : {
+            "type" : "string"
+          },
+          "ifModifiedSince" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contentType" : {
+            "$ref" : "#/components/schemas/MediaType"
           }
         }
       },
@@ -18481,10 +18967,10 @@
           "charset" : {
             "type" : "string"
           },
-          "wildcardType" : {
+          "wildcardSubtype" : {
             "type" : "boolean"
           },
-          "wildcardSubtype" : {
+          "wildcardType" : {
             "type" : "boolean"
           },
           "subtypeSuffix" : {
@@ -21148,6 +21634,271 @@
         "type" : "object",
         "properties" : {
           "allowed" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PlatformOrganization" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "subscriptionStatus" : {
+            "type" : "string"
+          },
+          "trialStartedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "trialEndsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currentPeriodStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currentPeriodEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nextPaidPeriodStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "futurePaidPeriods" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cancelAtPeriodEnd" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PlatformOrganizationPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlatformOrganization"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PlatformRevenueMonth" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "type" : "string"
+          },
+          "verifiedGrossRevenueXof" : {
+            "type" : "number"
+          },
+          "verifiedPayments" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PlatformSubscriptionAnalytics" : {
+        "type" : "object",
+        "properties" : {
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "toExclusive" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "timezone" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "months" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlatformRevenueMonth"
+            }
+          }
+        }
+      },
+      "PlatformOverview" : {
+        "type" : "object",
+        "properties" : {
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "toExclusive" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "timezone" : {
+            "type" : "string"
+          },
+          "organizations" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "activeOrganizations" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "newOrganizations" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "trialing" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paidActive" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expired" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "suspended" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "notProvisioned" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "verifiedGrossRevenueXof" : {
+            "type" : "number"
+          },
+          "cumulativeGrossRevenueXof" : {
+            "type" : "number"
+          },
+          "verifiedPayments" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "maturedTrialCohort" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "convertedTrialCohort" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mrrXof" : {
+            "type" : "number"
+          },
+          "mrrUnavailableReason" : {
+            "type" : "string"
+          },
+          "netRevenueXof" : {
+            "type" : "number"
+          },
+          "netRevenueUnavailableReason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PlatformOrganizationDetail" : {
+        "type" : "object",
+        "properties" : {
+          "organization" : {
+            "$ref" : "#/components/schemas/PlatformOrganization"
+          },
+          "recentPeriods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlatformSubscriptionPeriod"
+            }
+          },
+          "totalPeriods" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "verifiedGrossRevenueXof" : {
+            "type" : "number"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PlatformSubscriptionPeriod" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "start" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "end" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "paidAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PlatformAdminAccess" : {
+        "type" : "object",
+        "properties" : {
+          "allowed" : {
+            "type" : "boolean"
+          },
+          "mfaRequired" : {
             "type" : "boolean"
           }
         }

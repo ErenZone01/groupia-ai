@@ -33,6 +33,7 @@ class ModularityTests {
                         "notification",
                         "media",
                         "audit",
+                        "platform",
                         "shared");
     }
 

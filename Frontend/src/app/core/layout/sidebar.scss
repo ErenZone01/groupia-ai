@@ -10,6 +10,7 @@ aside {
   height: 100%;
   padding: var(--s6) var(--s4) var(--s4);
   background: var(--sidebar);
+  border-right: 1px solid var(--border);
   color: var(--sidebar-text);
   min-height: 0;
 }
@@ -55,7 +56,6 @@ nav a.active {
   background: var(--sidebar-active);
   color: var(--sidebar-active-text);
   font-weight: 600;
-  box-shadow: inset 3px 0 var(--accent);
 }
 .shop {
   margin-top: auto;
@@ -64,7 +64,7 @@ nav a.active {
   align-items: center;
   min-height: 66px;
   padding: var(--s3) var(--s2);
-  border-top: 1px solid var(--primary-strong);
+  border-top: 1px solid var(--border);
   color: var(--sidebar-text);
   flex-shrink: 0;
 }

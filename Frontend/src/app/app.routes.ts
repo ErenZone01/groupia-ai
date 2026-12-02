@@ -2,6 +2,22 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 export const routes: Routes = [
   {
+    path: 'administration', canActivate: [authGuard],
+    loadComponent: () => import('./features/platform/platform-layout').then(m => m.PlatformLayout),
+    children: [
+      { path: '', title: 'Administration · Groupia', data: { mode: 'overview' },
+        loadComponent: () => import('./features/platform/platform.page').then(m => m.PlatformPage) },
+      { path: 'boutiques', title: 'Boutiques · Administration · Groupia', data: { mode: 'organizations' },
+        loadComponent: () => import('./features/platform/platform.page').then(m => m.PlatformPage) },
+      { path: 'abonnements', title: 'Abonnements · Administration · Groupia', data: { mode: 'subscriptions' },
+        loadComponent: () => import('./features/platform/platform.page').then(m => m.PlatformPage) },
+      { path: 'incidents', title: 'Incidents · Administration · Groupia',
+        loadComponent: () => import('./features/payments/saspay-incidents.page').then(m => m.SaspayIncidentsPage) },
+      { path: 'comptabilite', title: 'Comptabilité · Administration · Groupia',
+        loadComponent: () => import('./features/platform/platform-accounting.page').then(m => m.PlatformAccountingPage) },
+    ],
+  },
+  {
     path: 'paiement/retour',
     title: 'Retour du paiement sécurisé · Groupia',
     loadComponent: () =>
@@ -127,6 +143,11 @@ export const routes: Routes = [
         title: 'Ma boutique · Groupia',
         loadComponent: () =>
           import('./features/boutique/boutique.page').then((m) => m.BoutiquePage),
+      },
+      {
+        path: 'ventes',
+        title: 'Mes ventes · Groupia',
+        loadComponent: () => import('./features/sales/sales.page').then((m) => m.SalesPage),
       },
       {
         path: 'vente-directe',

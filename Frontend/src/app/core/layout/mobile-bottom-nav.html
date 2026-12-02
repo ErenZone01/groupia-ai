@@ -2,13 +2,15 @@
   @for (item of primary; track item.path) {
     <a
       [routerLink]="item.path"
-      routerLinkActive="active"
-      [routerLinkActiveOptions]="matchOptions"
-      ariaCurrentWhenActive="page"
+      [class.active]="isPrimaryActive(item.path)"
+      [attr.aria-current]="isPrimaryActive(item.path) ? 'page' : null"
     >
       <g-icon [name]="item.icon" /><span>{{ item.shortLabel }}</span>
     </a>
   }
+  <button type="button" [class.active]="opened() || secondaryActive()" aria-label="Menu"
+    aria-controls="mobile-menu-panel" aria-haspopup="dialog" [attr.aria-expanded]="opened()"
+    (click)="requestMenu($event)"><g-icon name="menu" /><span>Menu</span></button>
 </nav>
 
 <dialog

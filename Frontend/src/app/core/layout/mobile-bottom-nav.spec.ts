@@ -14,7 +14,7 @@ import { MobileMenuService } from './mobile-menu.service';
 @Component({ template: '' })
 class Destination {}
 
-describe('MobileBottomNav V6', () => {
+describe('MobileBottomNav V4.6', () => {
   let fixture: ComponentFixture<MobileBottomNav>;
   let el: HTMLElement;
   let dialog: HTMLDialogElement;
@@ -72,26 +72,27 @@ describe('MobileBottomNav V6', () => {
     fixture.detectChanges();
   }
 
-  it('affiche quatre destinations métier et aucune entrée Plus dans la barre', () => {
+  it('affiche les quatre destinations métier et le menu accessible', () => {
     const entries = [...el.querySelectorAll('.bar > a, .bar > button')];
     expect(entries.map((item) => item.textContent?.trim())).toEqual([
       'Accueil',
-      'Groupages',
       'Commandes',
-      'Produits',
+      'Ventes',
+      'Finances',
+      'Menu',
     ]);
-    expect(el.querySelectorAll('.bar > button')).toHaveLength(0);
+    expect(el.querySelectorAll('.bar > button')).toHaveLength(1);
   });
 
   it('possède une source unique et une organisation desktop/mobile cohérente', () => {
     expect(primaryMobileNavigation.map((item) => item.path)).toEqual([
-      '/app/accueil', '/app/groupages', '/app/orders', '/app/products',
+      '/app/accueil', '/app/orders', '/app/ventes', '/app/versements',
     ]);
-    expect(new Set([...primaryMobileNavigation, ...secondaryMobileNavigation])).toEqual(
-      new Set(navigation),
+    expect(new Set([...primaryMobileNavigation, ...secondaryMobileNavigation].map(item=>item.path))).toEqual(
+      new Set([...navigation.map(item=>item.path), '/app/ventes']),
     );
     expect(sidebarNavigation.map((section) => section.label)).toEqual([
-      'Espace de travail', 'Finances et analyse', 'Boutique',
+      'Ma boutique', 'Gestion', 'Mon compte',
     ]);
   });
 
@@ -102,7 +103,7 @@ describe('MobileBottomNav V6', () => {
     expect(dialog.getAttribute('aria-labelledby')).toBe('mobile-menu-title');
     expect(el.querySelector('#mobile-menu-title')?.textContent).toBe('Menu Groupia');
     expect([...dialog.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
-      'Vente directe', 'Paiements', 'Versements', 'Statistiques', 'Ma boutique', 'Abonnement',
+      'Catalogue', 'Vente directe', 'Groupages', 'Encaissements', 'Statistiques', 'Ma boutique', 'Abonnement',
     ]);
     expect(dialog.querySelector('select')?.getAttribute('id')).toBe('mobile-theme');
     expect(document.documentElement.style.overflow).toBe('hidden');
@@ -164,10 +165,7 @@ describe('MobileBottomNav V6', () => {
   });
 
   it.each([
-    '/app/paiements',
-    '/app/paiements/requests/123',
-    '/app/paiements/reviews/123',
-    '/app/versements',
+    '/app/products/123',
     '/app/abonnement',
     '/app/boutique',
     '/app/statistiques',
@@ -181,8 +179,12 @@ describe('MobileBottomNav V6', () => {
 
   it.each([
     ['/app/accueil', 'Accueil'],
-    ['/app/products/123', 'Produits'],
-    ['/app/groupages/123', 'Groupages'],
+    ['/app/groupages/123', 'Ventes'],
+    ['/app/vente-directe/commandes', 'Ventes'],
+    ['/app/ventes', 'Ventes'],
+    ['/app/paiements/requests/123', 'Finances'],
+    ['/app/paiements/reviews/123', 'Finances'],
+    ['/app/versements', 'Finances'],
     ['/app/orders/123', 'Commandes'],
   ])('active uniquement %s dans la barre', async (path, label) => {
     await router.navigateByUrl(path);

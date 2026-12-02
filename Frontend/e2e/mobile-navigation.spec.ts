@@ -36,25 +36,27 @@ for (const [width, height, theme] of [
     await page.goto('/app/accueil');
     const nav = page.getByRole('navigation', { name: 'Navigation mobile', exact: true });
     await expect(nav.getByRole('link')).toHaveText([
-      'Accueil', 'Groupages', 'Commandes', 'Produits',
+      'Accueil', 'Commandes', 'Ventes', 'Finances',
     ]);
-    await expect(nav.getByRole('button')).toHaveCount(0);
-    const menu = page.locator('g-topbar').getByRole('button', { name: 'Menu', exact: true });
+    await expect(nav.getByRole('button')).toHaveCount(1);
+    const menu = nav.getByRole('button', { name: 'Menu', exact: true });
     const sheet = page.getByRole('dialog', { name: 'Menu Groupia' });
     await menu.click();
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('link')).toHaveText([
-      'Vente directe', 'Paiements', 'Versements', 'Statistiques', 'Ma boutique', 'Abonnement',
+      'Catalogue', 'Vente directe', 'Groupages', 'Encaissements', 'Statistiques', 'Ma boutique', 'Abonnement',
     ]);
     await noOverflow(page);
     await sheet.getByRole('link', { name: 'Statistiques', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/statistiques$/);
     await expect(sheet).not.toBeVisible();
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
-    await nav.getByRole('link', { name: 'Groupages' }).click();
+    await nav.getByRole('link', { name: 'Ventes' }).click();
+    await expect(page).toHaveURL(/\/app\/ventes$/);
+    await page.getByRole('link', { name: 'Gérer mes groupages' }).click();
     await expect(page).toHaveURL(/\/app\/groupages$/);
-    await expect(nav.getByRole('link', { name: 'Groupages' })).toHaveAttribute(
+    await expect(nav.getByRole('link', { name: 'Ventes' })).toHaveAttribute(
       'aria-current', 'page',
     );
     await noOverflow(page);
@@ -109,7 +111,7 @@ test('création rapide n’offre que les actions existantes', async ({ page }) =
   await quick.locator('summary').click();
   await expect(quick).toHaveAttribute('open', '');
   await expect(quick.getByRole('link')).toHaveText([
-    'Créer un groupage', 'Ajouter un produit dans le catalogue',
+    'Créer une offre directe', 'Créer un groupage', 'Ajouter un produit dans le catalogue',
   ]);
   await quick.getByRole('link', { name: 'Ajouter un produit dans le catalogue' }).click();
   await expect(page).toHaveURL(/\/app\/products$/);
@@ -128,11 +130,11 @@ for (const width of [1024, 1280, 1440]) {
     const sidebar = page.getByRole('navigation', { name: 'Navigation principale', exact: true });
     await expect(sidebar).toBeVisible();
     await expect(sidebar.getByRole('link')).toHaveText([
-      'Accueil', 'Groupages', 'Vente directe', 'Commandes', 'Produits',
-      'Paiements', 'Mes versements', 'Statistiques', 'Ma boutique', 'Abonnement',
+      'Accueil', 'Groupages', 'Vente directe', 'Commandes', 'Catalogue',
+      'Encaissements', 'Finances', 'Statistiques', 'Ma boutique', 'Abonnement',
     ]);
-    await expect(page.locator('g-sidebar').getByText('Espace de travail')).toBeVisible();
-    await expect(page.locator('g-sidebar').getByText('Finances et analyse')).toBeVisible();
+    await expect(page.locator('g-sidebar .eyebrow').getByText('Ma boutique')).toBeVisible();
+    await expect(page.locator('g-sidebar').getByText('Gestion')).toBeVisible();
     await expect(page.locator('g-topbar .menu-trigger')).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Navigation mobile' })).not.toBeVisible();
     await expect(page.locator('g-topbar .quick-create summary')).toBeVisible();

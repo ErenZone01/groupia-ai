@@ -1,12 +1,12 @@
 :host { display: none; }
 .bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   height: var(--bottom-nav-height);
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
-.bar a {
+.bar a, .bar button {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -19,6 +19,8 @@
   font-size: var(--text-xs);
   text-align: center;
   text-decoration: none;
+  border: 0;
+  background: transparent;
 }
 .bar .active { color: var(--primary); font-weight: 600; }
 .bar .active g-icon {
@@ -26,7 +28,7 @@
   border-radius: var(--pill);
   box-shadow: 0 0 0 6px var(--primary-soft);
 }
-.bar a:hover, .close:hover, .logout:hover { background: var(--surface-alt); }
+.bar a:hover, .bar button:hover, .close:hover, .logout:hover { background: var(--surface-alt); }
 .bar :focus-visible { outline-offset: -4px; }
 dialog {
   box-sizing: border-box;

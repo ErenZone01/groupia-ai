@@ -24,7 +24,7 @@ import { SubscriptionNotice } from '../../features/subscription/subscription-not
       <main id="main-content" tabindex="-1">
         <g-boutique-gate><router-outlet /></g-boutique-gate>
       </main>
-      <footer>Groupia<span>Les groupages qui rapprochent les opportunités.</span></footer>
+      <footer>Groupia<span>Votre boutique, vos ventes, simplement.</span></footer>
     </div>
     <g-mobile-bottom-nav />`,
   styles: `

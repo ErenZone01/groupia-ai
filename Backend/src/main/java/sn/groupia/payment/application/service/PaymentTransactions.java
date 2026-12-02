@@ -34,6 +34,13 @@ public class PaymentTransactions {
     @Value("${groupia.payment.saspay.legacy-softpay-tests:false}")
     private boolean legacySoftpayTests;
 
+    private PaymentContactPolicy contactPolicy = target -> false;
+
+    @Autowired
+    void contactPolicy(PaymentContactPolicy policy) {
+        this.contactPolicy = policy;
+    }
+
     // Preserve isolated unit tests: their default remains strictly disabled.
     PaymentTransactions(
             FinancialStore store,
@@ -306,8 +313,10 @@ public class PaymentTransactions {
                     || context.feeQuoteId() != null
                     || context.customerName() == null
                     || context.customerName().isBlank()
-                    || context.email() == null
-                    || !context.email().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+                    || ((context.email() == null || context.email().isBlank())
+                            ? !contactPolicy.permitsMissingCustomerEmail(request.getTarget().type())
+                            : context.email().length() > 254
+                                    || !context.email().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
                     || request.view().feeAmount().signum() != 0
                     || !(((request.getPurpose() == PaymentPurpose.INITIAL_ORDER
                                             || request.getPurpose()

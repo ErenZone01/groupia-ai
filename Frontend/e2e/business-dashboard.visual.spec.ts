@@ -98,8 +98,8 @@ for (const view of ['accueil', 'statistiques'])
             await expect(page.locator('g-recent-orders li')).toHaveCount(2);
           if (state === 'empty' && phase === 'after' && view === 'accueil') {
             await expect(page.getByRole('heading', { name: 'Votre premier groupage commence ici' })).toBeVisible();
-            await expect(page.getByRole('link', { name: 'Préparer mon catalogue' })).toBeVisible();
-            await expect(page.locator('.activity-preview, .recent-panel, .operational-snapshot')).toHaveCount(0);
+            await expect(page.getByRole('link', { name: 'Ajouter vos produits au catalogue' })).toBeVisible();
+            await expect(page.locator('.activity, .recent-panel')).toHaveCount(2);
           } else if (state === 'empty' && phase === 'before')
             await expect(
               page.getByRole('heading', { name: 'Aucune commande pour le moment.' }),
@@ -108,7 +108,7 @@ for (const view of ['accueil', 'statistiques'])
           if (state === 'loading') await expect(page.getByRole('status').first()).toBeVisible();
           if (state === 'populated' || (state === 'empty' && view === 'statistiques'))
             await expect(
-              page.locator(view === 'statistiques' ? '.metric-value' : '.preview-values'),
+              page.locator(view === 'statistiques' ? '.metric-value' : '.metrics'),
             ).not.toHaveCount(0);
           await page.evaluate(() => document.fonts.ready);
           await noOverflow(page);
@@ -121,7 +121,7 @@ for (const view of ['accueil', 'statistiques'])
               path: `docs/product-ux-v2/captures/after-${view}-${width}-${theme}-viewport.png`,
             });
             if (view === 'accueil' && width === 390) {
-              await page.locator('.activity-preview').scrollIntoViewIfNeeded();
+              await page.locator('.activity').scrollIntoViewIfNeeded();
               await page.screenshot({
                 path: `docs/product-ux-v2/captures/after-accueil-390-${theme}-activity.png`,
               });

@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { apiMessage } from '../../core/http/api-error';
 import { Button } from '../../shared/ui/button';
 import { Badge } from '../../shared/ui/badge';
+import { validatePlatformNumbers } from './platform-values';
 
 @Component({
   selector:'g-platform-page', imports:[FormsModule,DatePipe,DecimalPipe,Button,Badge],
@@ -48,14 +49,15 @@ export class PlatformPage {
           firstValueFrom(this.api.platformOverview(params).pipe(timeout(15000))),
           firstValueFrom(this.api.platformSubscriptionAnalytics(params).pipe(timeout(15000))),
         ]);
-        if(current()) { this.overview.set(overview); this.analytics.set(analytics); }
+        if(current()) { validatePlatformNumbers(overview); validatePlatformNumbers(analytics); this.overview.set(overview); this.analytics.set(analytics); }
       } else {
         const params={query:this.query.trim(),status:this.status||undefined,page,size:20};
         const result=await firstValueFrom((this.mode()==='organizations' ? this.api.platformOrganizations(params)
           : this.api.platformSubscriptions({...params,dueBefore:this.dueBefore||undefined})).pipe(timeout(15000)));
-        if(current()) this.rows.set(result);
+        if(current()) this.rows.set(validatePlatformNumbers(result));
       }
-    } catch(err) { if(current()) this.error.set(apiMessage(err)); }
+    } catch(err) { if(current()) this.error.set(err instanceof Error && err.message==='PLATFORM_NUMERIC_PRECISION'
+      ? 'Ces montants dépassent la précision d’affichage garantie. Aucun chiffre arrondi ne sera présenté.' : apiMessage(err)); }
     finally { if(current()) this.loading.set(false); }
   }
   async inspect(id?:string) {
@@ -64,7 +66,7 @@ export class PlatformPage {
     this.detail.set(null);this.detailError.set('');this.inspecting.set(true);
     const current=()=>revision===this.detailRevision && session===this.auth.generation();
     try { const result=await firstValueFrom(this.api.platformOrganizationDetail({id}).pipe(timeout(15000)));
-      if(current()) this.detail.set(result);
+      if(current()) this.detail.set(validatePlatformNumbers(result));
     } catch(err) { if(current()) this.detailError.set(apiMessage(err)); }
     finally { if(current()) this.inspecting.set(false); }
   }

@@ -21,6 +21,7 @@ class SaspayConfiguration {
             ObjectMapper json,
             Clock clock,
             Environment environment,
+            sn.groupia.payment.application.service.SaspayTechnicalEmailPolicy contactPolicy,
             @org.springframework.beans.factory.annotation.Value(
                             "${groupia.payment.saspay.allow-fractional-xof-fees:false}")
                     boolean allowFractionalXofFees,
@@ -35,7 +36,9 @@ class SaspayConfiguration {
                 json,
                 clock,
                 allowFractionalXofFees,
-                java.net.URI.create(publicBaseUrl));
+                java.net.URI.create(publicBaseUrl),
+                false,
+                contactPolicy);
     }
 
     @Configuration(proxyBeanMethods = false)

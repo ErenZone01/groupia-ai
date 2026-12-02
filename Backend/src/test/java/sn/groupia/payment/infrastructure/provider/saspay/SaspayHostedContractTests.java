@@ -20,6 +20,13 @@ class SaspayHostedContractTests {
     private static final String PAYMENT = "b9b67211-150f-4c71-885c-123450000002";
 
     private SaspayPaymentProvider provider(SaspayHttpStub stub) {
+        return provider(
+                stub, sn.groupia.payment.application.service.SaspayTechnicalEmailPolicy.disabled());
+    }
+
+    private SaspayPaymentProvider provider(
+            SaspayHttpStub stub,
+            sn.groupia.payment.application.service.SaspayTechnicalEmailPolicy contactPolicy) {
         var props = SaspayTestConfiguration.properties();
         return new SaspayPaymentProvider(
                 new SaspayClient(
@@ -31,7 +38,33 @@ class SaspayHostedContractTests {
                 json,
                 clock,
                 false,
-                URI.create("http://localhost:4200"));
+                URI.create("http://localhost:4200"),
+                false,
+                contactPolicy);
+    }
+
+    @Test
+    void technicalEmailIsOutboundOnlyAndNeverReplacesCustomerSnapshot() throws Exception {
+        try (var stub = new SaspayHttpStub()) {
+            var original =
+                    instruction(null)
+                            .withCheckout(
+                                    new PaymentCheckoutContext(
+                                            "DIR-TEST-1", "Awa Ndiaye", "+221771234567", null));
+            assertThatThrownBy(() -> provider(stub).initiate(original))
+                    .hasMessage("SASPAY_HOSTED_CONTACT_REQUIRED");
+            assertThat(stub.requests).isEmpty();
+            var policy =
+                    new sn.groupia.payment.application.service.SaspayTechnicalEmailPolicy(
+                            true, "synthetic@groupia-fixture.sn", "SYNTHETIC-PROVIDER-APPROVAL");
+            stub.reply(201, created());
+            provider(stub, policy).initiate(original);
+            assertThat(stub.requests).hasSize(1);
+            assertThat(stub.requests.getFirst().body())
+                    .contains("\"customer_email\":\"synthetic@groupia-fixture.sn\"");
+            assertThat(original.checkout().email()).isNull();
+            assertThat(original.checkout().requestedPayerEmail()).isNull();
+        }
     }
 
     private ProviderInstruction instruction(String sessionId) {

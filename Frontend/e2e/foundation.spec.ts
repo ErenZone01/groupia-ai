@@ -18,7 +18,7 @@ for (const width of [360, 768, 1024, 1440])
       await page.setViewportSize({ width, height: 1000 });
       await page.addInitScript((mode) => localStorage.setItem('groupia.theme', mode), theme);
       await page.goto('/accueil');
-      await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Bonjour Awa', exact: true })).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -32,6 +32,7 @@ for (const width of [360, 768, 1024, 1440])
             new URL(url).pathname === '/api/auth/me' ||
             // Admin rights are checked separately and denied in the seller fixture.
             new URL(url).pathname === '/api/platform/saspay/incidents/access' ||
+            new URL(url).pathname === '/api/platform/admin/access' ||
             new URL(url).pathname === '/api/organizations' ||
             /\/api\/organizations\/[^/]+\/analytics\/business$/.test(new URL(url).pathname) ||
             /\/api\/organizations\/[^/]+\/(?:orders|grouping-campaigns|products)$/.test(

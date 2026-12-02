@@ -60,7 +60,7 @@ test('auth V3 : le tableau de bord salue la gérante sans exposer sa naissance',
   await session(page);
   const state = await mockApi(page);
   await page.goto('/app/accueil');
-  await expect(page.getByText('Bonjour Awa !')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bonjour Awa', exact: true })).toBeVisible();
   expect(state.calls.some((call) => call.path === '/api/auth/me' && call.method === 'GET')).toBe(true);
   await expect(page.getByText('1995-04-12')).toHaveCount(0);
 });

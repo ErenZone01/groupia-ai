@@ -19,6 +19,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import sn.groupia.directsales.api.DirectSalesAnalytics;
 import sn.groupia.ordering.application.query.BusinessAnalyticsReadModel;
 import sn.groupia.ordering.application.query.BusinessAnalyticsReadModel.MonthlyTotals;
 import sn.groupia.organization.api.OrganizationAccess;
@@ -28,9 +29,10 @@ import sn.groupia.shared.api.ApiException;
 class BusinessAnalyticsServiceTest {
     private final BusinessAnalyticsReadModel readModel = mock(BusinessAnalyticsReadModel.class);
     private final OrganizationAccess access = mock(OrganizationAccess.class);
+    private final DirectSalesAnalytics direct = mock(DirectSalesAnalytics.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-21T02:00:00Z"), ZoneOffset.UTC);
     private final BusinessAnalyticsService service =
-            new BusinessAnalyticsService(readModel, access, clock);
+            new BusinessAnalyticsService(readModel, access, clock, direct);
     private final UUID org = UUID.randomUUID();
 
     @Test
@@ -90,7 +92,7 @@ class BusinessAnalyticsServiceTest {
                 .isInstanceOf(ApiException.class)
                 .extracting("status")
                 .isEqualTo(403);
-        verifyNoInteractions(readModel);
+        verifyNoInteractions(readModel, direct);
     }
 
     @Test
@@ -114,7 +116,8 @@ class BusinessAnalyticsServiceTest {
         var localClock = Clock.fixed(Instant.parse(now), ZoneOffset.ofHours(12));
         when(readModel.monthly(eq(org), any(), any())).thenReturn(List.of());
         var view =
-                new BusinessAnalyticsService(readModel, access, localClock).overview(org, months);
+                new BusinessAnalyticsService(readModel, access, localClock, direct)
+                        .overview(org, months);
         assertThat(view.periodStart()).isEqualTo(Instant.parse(start));
         assertThat(view.periodEndExclusive()).isEqualTo(Instant.parse(now));
         assertThat(view.comparisonStart()).isEqualTo(Instant.parse(previousStart));
@@ -142,6 +145,31 @@ class BusinessAnalyticsServiceTest {
         assertThat(view.averageBasket()).isNull();
         assertThat(view.goodsSalesChangePercent()).isEqualByComparingTo("-100.0");
         assertThat(view.confirmedOrdersChangePercent()).isEqualByComparingTo("-100.0");
+    }
+
+    @Test
+    void combinesBothModesAndBothComparisonPeriodsWithoutCountingFees() {
+        when(readModel.monthly(org, Instant.parse("2026-08-01T00:00:00Z"), clock.instant()))
+                .thenReturn(List.of(new MonthlyTotals("2026-10", 2, new BigDecimal("2000"))));
+        when(direct.monthly(org, Instant.parse("2026-08-01T00:00:00Z"), clock.instant()))
+                .thenReturn(
+                        List.of(
+                                new DirectSalesAnalytics.MonthlyTotals(
+                                        "2026-10", 3, new BigDecimal("6000"))));
+        when(direct.monthly(
+                        org,
+                        Instant.parse("2025-08-01T00:00:00Z"),
+                        Instant.parse("2025-10-21T02:00:00Z")))
+                .thenReturn(
+                        List.of(
+                                new DirectSalesAnalytics.MonthlyTotals(
+                                        "2025-10", 2, new BigDecimal("4000"))));
+        var view = service.overview(org, 3);
+        assertThat(view.goodsSales()).isEqualByComparingTo("8000");
+        assertThat(view.confirmedOrders()).isEqualTo(5);
+        assertThat(view.averageBasket()).isEqualByComparingTo("1600");
+        assertThat(view.previousYearGoodsSales()).isEqualByComparingTo("4000");
+        assertThat(view.goodsSalesChangePercent()).isEqualByComparingTo("100.0");
     }
 
     @Test

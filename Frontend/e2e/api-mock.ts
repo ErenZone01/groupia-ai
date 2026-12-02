@@ -254,6 +254,25 @@ export async function mockApi(
         totalElements: 0,
         totalPages: 0,
       });
+    if (/\/products\/search$/.test(path) && method === 'GET') {
+      const query = (url.searchParams.get('query') ?? '').toLowerCase();
+      const status = url.searchParams.get('status');
+      const sort = url.searchParams.get('sort') ?? 'RECENT';
+      const matching = state.products.filter(p => !query || [p.name, p.description,
+        ...(p.variants ?? []).flatMap(v => [v.sku, ...Object.values(v.attributes ?? {})])]
+        .some(value => String(value ?? '').toLowerCase().includes(query)));
+      const filtered = matching.filter(p => !status || p.status === status).sort((a, b) => {
+        if (sort === 'NAME') return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+        if (sort === 'VARIANTS') return (b.variants?.length ?? 0) - (a.variants?.length ?? 0) || a.id.localeCompare(b.id);
+        const time = (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+        return (sort === 'OLDEST' ? time : -time) || a.id.localeCompare(b.id);
+      });
+      const page = Number(url.searchParams.get('page') ?? 0), size = Number(url.searchParams.get('size') ?? 20);
+      return reply({ items: filtered.slice(page * size, (page + 1) * size), page, size,
+        totalElements: filtered.length, totalPages: Math.ceil(filtered.length / size),
+        allCount: matching.length, activeCount: matching.filter(p => p.status === 'ACTIVE').length,
+        archivedCount: matching.filter(p => p.status === 'ARCHIVED').length });
+    }
     if (/\/products$/.test(path)) {
       if (method === 'GET')
         return reply({
@@ -272,8 +291,9 @@ export async function mockApi(
         const created = {
           ...structuredClone(product),
           ...body,
+          id: crypto.randomUUID(),
           variants: body.variants?.length
-            ? body.variants.map((v: any) => ({ ...v, id: variantId, active: true }))
+            ? body.variants.map((v: any) => ({ ...v, id: crypto.randomUUID(), active: true }))
             : product.variants,
         };
         state.products.push(created);

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.*;
 import java.util.function.Consumer;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import sn.groupia.catalog.api.dto.*;
 import sn.groupia.catalog.domain.model.*;
@@ -68,6 +69,44 @@ public class CatalogService {
                 size,
                 results.totalElements(),
                 results.totalPages());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public CatalogSearchPage search(
+            UUID organizationId, String status, String query, String sort, int page, int size) {
+        access.requirePermission(organizationId, OrganizationPermission.VIEW_CATALOG);
+        if (page < 0
+                || page > 1000000
+                || size < 1
+                || size > 100
+                || (query != null && query.length() > 160)) {
+            throw new ApiException(400, "INVALID_REQUEST", "Recherche ou pagination invalide.");
+        }
+        ProductStatus filter;
+        Products.CatalogSort ordering;
+        try {
+            filter = status == null ? null : ProductStatus.valueOf(status);
+            ordering = Products.CatalogSort.valueOf(sort == null ? "RECENT" : sort);
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(400, "INVALID_REQUEST", "Filtre ou tri de catalogue invalide.");
+        }
+        var result =
+                products.search(
+                        organizationId,
+                        filter,
+                        query == null ? "" : query.strip(),
+                        ordering,
+                        page,
+                        size);
+        return new CatalogSearchPage(
+                result.items().stream().map(this::view).toList(),
+                page,
+                size,
+                result.totalElements(),
+                Math.toIntExact((result.totalElements() + size - 1) / size),
+                result.allCount(),
+                result.activeCount(),
+                result.archivedCount());
     }
 
     public ProductView get(UUID organizationId, UUID productId) {

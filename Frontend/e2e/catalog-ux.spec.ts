@@ -35,17 +35,12 @@ for (const [width, theme] of [
     }
 
     await page.goto('/app/products');
-    await expect(page.getByRole('heading', { name: 'Vos produits' })).toBeVisible();
-    await expect(page.locator('.catalog-product')).toHaveCount(6);
+    await expect(page.getByRole('heading', { name: 'Catalogue', exact: true })).toBeVisible();
+    await expect(page.locator('.catalog-product')).toHaveCount(9);
     await expect(page.getByRole('button', { name: 'Tous 9' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Actifs 5' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Archivés 4' })).toBeVisible();
     await noOverflow(page);
-
-    await page.getByRole('button', { name: 'Voir les autres produits (3)' }).click();
-    await expect(page.locator('.catalog-product')).toHaveCount(9);
-    await page.getByRole('button', { name: 'Réduire la liste' }).click();
-    await expect(page.locator('.catalog-product')).toHaveCount(6);
 
     await page.getByRole('button', { name: 'Archivés 4' }).click();
     await expect(page.locator('.catalog-product')).toHaveCount(4);
@@ -53,7 +48,7 @@ for (const [width, theme] of [
     await expect(page.locator('.catalog-product')).toHaveCount(5);
     await page.getByRole('button', { name: 'Tous 9' }).click();
 
-    await page.getByRole('searchbox', { name: 'Rechercher un produit sur cette page' }).fill('Smartphone');
+    await page.getByRole('searchbox', { name: 'Rechercher un produit', exact: true }).fill('Smartphone');
     await expect(page.locator('.catalog-product')).toHaveCount(1);
     await page.locator('.catalog-product .product-actions button').filter({ hasText: 'Variantes' }).click();
     await expect(page.locator('.variant-list li')).toHaveCount(1);
@@ -68,11 +63,11 @@ for (const [width, theme] of [
     await page.getByRole('button', { name: 'Fermer' }).click();
     await expect(page.getByRole('dialog', { name: 'Gestion des images du produit' })).not.toBeVisible();
 
-    await page.getByRole('searchbox', { name: 'Rechercher un produit sur cette page' }).fill('Inexistant');
-    await expect(page.getByRole('heading', { name: 'Aucun produit correspondant sur cette page' })).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Rechercher un produit', exact: true }).fill('Inexistant');
+    await expect(page.getByRole('heading', { name: 'Aucun produit correspondant' })).toBeVisible();
     await page.getByRole('button', { name: 'Effacer les filtres' }).click();
-    await expect(page.locator('.catalog-product')).toHaveCount(6);
-    await page.getByRole('combobox', { name: 'Trier les produits de cette page' }).selectOption('variants');
+    await expect(page.locator('.catalog-product')).toHaveCount(9);
+    await page.getByRole('combobox', { name: 'Trier les produits', exact: true }).selectOption('variants');
     await expect(page.locator('.catalog-product h3').first()).toHaveText('Produit exemple 1');
     await noOverflow(page);
   });

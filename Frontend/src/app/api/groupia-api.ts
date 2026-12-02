@@ -27,6 +27,9 @@ export class GroupiaApi {
   products(organizationId: string, page = 0, size = 20) {
     return firstValueFrom(this.catalog.list1({ organizationId, page, size }));
   }
+  searchProducts(organizationId: string, page = 0, query = '', status?: string, sort = 'RECENT') {
+    return firstValueFrom(this.catalog.searchCatalog({ organizationId, page, size: 20, query, status, sort }));
+  }
   product(organizationId: string, productId: string) {
     return firstValueFrom(this.catalog.get({ organizationId, productId }));
   }
@@ -39,17 +42,19 @@ export class GroupiaApi {
   archiveProduct(organizationId: string, productId: string, version: number) {
     return firstValueFrom(this.catalog.archive({ organizationId, productId, body: { version } }));
   }
-  // New backend endpoint: keep the generated files untouched until OpenAPI regeneration.
   restoreProduct(organizationId: string, productId: string, version: number) {
-    return firstValueFrom(this.http.post<ProductView>(
-      `/api/organizations/${encodeURIComponent(organizationId)}/products/${encodeURIComponent(productId)}/restore`,
-      { version },
-    ));
+    return firstValueFrom(this.catalog.restore({ organizationId, productId, body: { version } }));
   }
   addProductVariant(organizationId: string, productId: string, version: number, variant: VariantInput) {
     return firstValueFrom(this.catalog.addVariant({
       organizationId, productId, body: { version, variant },
     }));
+  }
+  updateProductVariant(organizationId: string, productId: string, variantId: string, version: number, variant: VariantInput) {
+    return firstValueFrom(this.catalog.updateVariant({ organizationId, productId, variantId, body: { version, variant } }));
+  }
+  deactivateProductVariant(organizationId: string, productId: string, variantId: string, version: number) {
+    return firstValueFrom(this.catalog.deactivateVariant({ organizationId, productId, variantId, body: { version } }));
   }
   campaigns(organizationId: string, page = 0) {
     return firstValueFrom(this.grouping.list2({ organizationId, page, size: 20 }));

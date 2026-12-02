@@ -70,7 +70,7 @@ for (const width of [360, 390, 430, 768, 1024, 1280]) {
       await noOverflow(page);
       expect(
         await page.locator('body').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
-      ).toBeGreaterThanOrEqual(16);
+      ).toBeGreaterThanOrEqual(14); // V4.6 uses a 14px base; zoom/reflow and touch targets remain checked.
       const create = page.getByRole('link', { name: 'Créer un groupage', exact: true });
       await expect(create).toHaveAttribute('href', '/app/groupages/nouveau');
       const box = await create.boundingBox();
@@ -114,7 +114,7 @@ test('état vide réel et erreur ne sont pas confondus avec des statistiques inv
   await page.goto('/app/accueil');
   await expect(page.locator('g-recent-orders li')).toHaveCount(0);
   await expect(
-    page.getByRole('heading', { name: 'Aucune commande pour le moment.' }),
+    page.getByRole('heading', { name: 'Aucune commande de groupage pour le moment.' }),
   ).toBeVisible();
   await page.route('**/api/organizations/*/orders?*', (route) =>
     route.fulfill({ status: 503, json: { code: 'SERVICE_UNAVAILABLE' } }),
@@ -122,7 +122,7 @@ test('état vide réel et erreur ne sont pas confondus avec des statistiques inv
   await page.getByRole('button', { name: 'Actualiser les commandes' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.locator('g-recent-orders li')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Aucune commande pour le moment.' })).toHaveCount(
+  await expect(page.getByRole('heading', { name: 'Aucune commande de groupage pour le moment.' })).toHaveCount(
     0,
   );
   await expect(

@@ -20,6 +20,7 @@ export type { CampaignVersion } from './models/campaign-version';
 export type { CampaignView } from './models/campaign-view';
 export type { CancelCampaign } from './models/cancel-campaign';
 export type { CaseView } from './models/case-view';
+export type { CatalogSearchPage } from './models/catalog-search-page';
 export type { CatalogVariantView } from './models/catalog-variant-view';
 export type { CheckoutCommand } from './models/checkout-command';
 export type { Checkpoint } from './models/checkpoint';

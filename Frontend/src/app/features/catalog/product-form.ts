@@ -6,10 +6,11 @@ import { ProductView, VariantInput } from '../../api/generated/models';
 import { apiMessage } from '../../core/http/api-error';
 import { Input } from '../../shared/forms/input';
 import { Button } from '../../shared/ui/button';
-import { VariantEditor, VariantDraft, newVariant } from './variant-editor';
+import { VariantDraft } from './variant-editor';
+import { VariantCombinationEditor } from './variant-combination-editor';
 @Component({
   selector: 'g-product-form',
-  imports: [FormsModule, Input, Button, VariantEditor],
+  imports: [FormsModule, Input, Button, VariantCombinationEditor],
   template: ` <form #form="ngForm" (ngSubmit)="save()" class="form-stack">
     <h2>Nouveau produit</h2>
     <label for="product-name">Nom du produit</label
@@ -23,20 +24,13 @@ import { VariantEditor, VariantDraft, newVariant } from './variant-editor';
       maxlength="5000"
       rows="3"
     ></textarea>
-    <p class="muted">Le prix sera défini dans chaque groupage.</p>
-    @if (!variants().length) {
-      <p>Produit simple, sans option.</p>
-      <button gButton variant="secondary" type="button" (click)="variants.set([newVariant()])">
-        Ajouter une option
-      </button>
-    } @else {
-      <g-variant-editor [(variants)]="variants" />
-    }
+    <p class="muted">Les prix et les stocks se définissent dans vos offres directes ou vos groupages.</p>
+    <g-variant-combination-editor (changed)="variants.set($event.variants); optionsValid.set($event.valid)" />
     @if (error()) {
       <p role="alert" class="form-error">{{ error() }}</p>
     }
     <div class="actions">
-      <button gButton [loading]="busy()" [disabled]="form.invalid || !name.trim()">
+      <button gButton [loading]="busy()" [disabled]="busy() || form.invalid || !name.trim() || !optionsValid()">
         Créer le produit</button
       ><button gButton variant="ghost" type="button" [disabled]="busy()" (click)="cancelled.emit()">
         Annuler
@@ -50,14 +44,14 @@ export class ProductForm {
   readonly cancelled = output<void>();
   private readonly api = inject(GroupiaApi);
   private readonly toast = inject(ToastService);
-  readonly newVariant = newVariant;
+  readonly optionsValid = signal(true);
   name = '';
   description = '';
   readonly variants = signal<VariantDraft[]>([]);
   readonly error = signal('');
   readonly busy = signal(false);
   async save() {
-    if (this.busy() || !this.name.trim()) return;
+    if (this.busy() || !this.name.trim() || !this.optionsValid()) return;
     const variants: VariantInput[] = [];
     for (const draft of this.variants()) {
       if (
@@ -77,6 +71,7 @@ export class ProductForm {
       variants.push({
         attributes: Object.fromEntries(draft.options.map((o) => [o.key, o.value.trim()])),
         ...(draft.sku.trim() ? { sku: draft.sku.trim() } : {}),
+        ...(draft.saleUnit ? { saleUnit: draft.saleUnit } : {}),
         ...(draft.weight !== null ? { estimatedUnitWeightKg: draft.weight } : {}),
         ...(draft.volume !== null ? { estimatedUnitVolumeM3: draft.volume } : {}),
       });

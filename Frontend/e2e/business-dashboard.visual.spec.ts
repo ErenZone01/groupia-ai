@@ -7,7 +7,7 @@ for (const view of ['accueil', 'statistiques'])
   for (const width of [390, 1280])
     for (const theme of ['light', 'dark']) {
       for (const state of ['populated', 'empty', 'loading', 'error']) {
-        test(`capture ${view} ${width} ${theme} ${state}`, async ({ page }) => {
+        test(`capture ${view} ${width} ${theme} ${state}`, async ({ page }, info) => {
           await page.setViewportSize({ width, height: 960 });
           await page.addInitScript((value) => localStorage.setItem('groupia.theme', value), theme);
           await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -92,12 +92,12 @@ for (const view of ['accueil', 'statistiques'])
           });
           await page.goto(phase === 'before' ? '/app/accueil' : `/app/${view}`);
           await expect(page.locator('h1')).toContainText(
-            phase === 'before' ? 'Vue d’ensemble' : view === 'accueil' ? 'Accueil' : 'Statistiques',
+            phase === 'before' ? 'Vue d’ensemble' : view === 'accueil' ? 'Bonjour Awa' : 'Statistiques',
           );
           if (state === 'populated' && (phase === 'before' || view === 'accueil'))
             await expect(page.locator('g-recent-orders li')).toHaveCount(2);
           if (state === 'empty' && phase === 'after' && view === 'accueil') {
-            await expect(page.getByRole('heading', { name: 'Votre premier groupage commence ici' })).toBeVisible();
+            await expect(page.getByRole('heading', { name: 'Préparer vos ventes' })).toBeVisible();
             await expect(page.getByRole('link', { name: 'Ajouter vos produits au catalogue' })).toBeVisible();
             await expect(page.locator('.activity, .recent-panel')).toHaveCount(2);
           } else if (state === 'empty' && phase === 'before')
@@ -113,17 +113,17 @@ for (const view of ['accueil', 'statistiques'])
           await page.evaluate(() => document.fonts.ready);
           await noOverflow(page);
           await page.screenshot({
-            path: `docs/product-ux-v2/captures/${phase}-${view}-${width}-${theme}-${state}.png`,
+            path: info.outputPath(`${phase}-${view}-${width}-${theme}-${state}.png`),
             fullPage: true,
           });
           if (phase === 'after' && state === 'populated') {
             await page.screenshot({
-              path: `docs/product-ux-v2/captures/after-${view}-${width}-${theme}-viewport.png`,
+              path: info.outputPath(`after-${view}-${width}-${theme}-viewport.png`),
             });
             if (view === 'accueil' && width === 390) {
               await page.locator('.activity').scrollIntoViewIfNeeded();
               await page.screenshot({
-                path: `docs/product-ux-v2/captures/after-accueil-390-${theme}-activity.png`,
+                path: info.outputPath(`after-accueil-390-${theme}-activity.png`),
               });
             }
           }

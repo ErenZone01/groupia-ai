@@ -1,70 +1,153 @@
-# Groupia V4.6 — implémentation et reprise
+# Groupia V4.6 — implémentation, vérification et reprise
 
 ## État de la mission
 
-Mission en cours, PR à conserver en brouillon tant que toutes les lignes obligatoires ne sont pas validées. Base : `5d74f7a6f3ddeb2059371c34900484fb9ad9ca9b` ; branche : `codex/groupia-v46-full-refactor`. Références V4.6 lues intégralement. Les documents et captures apportés par le propriétaire sont conservés sans modification.
+**Mission en cours, périmètre complet non livré.** Conserver la PR en brouillon.
+Branche unique : `codex/groupia-v46-full-refactor`.
+PR unique : [#109](https://github.com/ErenZone01/groupia-ai/pull/109).
+Base : `5d74f7a6f3ddeb2059371c34900484fb9ad9ca9b`.
+Les trois références V4.6 ont été lues intégralement, ainsi que Backend/AGENTS.md. Les captures fournies ont été examinées ; le dossier utilisateur `docs/ux-reference/` reste intact et non suivi.
+
+Commits publiés :
+- `400e05ad` : socle graphique/navigation et administration globale sécurisée.
+- `229e6592e83e3c39886212c21b25c295f3a9c932` : accueil, précision des indicateurs, dépendance corrigée, préparation e-mail SasPay et fixture financière.
+
+**Checkpoint du 2 décembre, après 18:50 UTC :** catalogue et statistiques consolidées validés par les suites ciblées, prêts à publier. Ne pas confondre ces modifications avec le dernier commit publié avant leur commit.
 
 ## Matrice de couverture
 
-| Lot / routes | Actions et permissions à préserver | API / validation | Statut |
-| --- | --- | --- | --- |
-| Socle / toutes | thèmes persistants, clavier, responsive, navigation à cinq destinations | composants partagés ; tests navigation et visuels | En cours |
-| Accueil / statistiques | boutique courante, périodes, données commerciales hors frais | analytics/business ; états chargement/vide/erreur | À vérifier |
-| Catalogue / products | options, combinaisons, photos, versions, archivage/restauration | catalogue ; recherche/tri/pagination serveur | À réaliser |
-| Vente directe | offres distinctes, publication par lot, stock et prix versionnés | direct-sales ; réservation et annulation sûres | À réaliser |
-| Groupages / nouveau / :id | quatre étapes, Suivi/Dossier, toutes transitions et diagnostics | campagnes, fournisseur, transport, distribution, clôture | À réaliser |
-| Commandes / orders / vente-directe/commandes | recherche globale, identité type+ID, détails, filtres, confirmations | projection paginée ; permissions par type | À réaliser |
-| Finances / paiements / versements | preuves, frais/devis, réserves, états incertains, remboursements | contrats existants ; pas de changement des gates LIVE | À réaliser |
-| Public / v / g / public/groupages | variantes stables, panier isolé, livraison/GPS, récapitulatif | contrats publics ; checkout idempotent SasPay hébergé | À réaliser |
-| Retour paiement / suivi / récupération | statut serveur, token privé, OTP, reprise sans doublon | API de suivi et réconciliation | À vérifier |
-| Auth / boutique / menu / paramètres / aide | validations réelles, logout, profil lecture seule, support configuré | identity, organization, livraison | À réaliser |
-| Abonnement | prix/essai serveur, J−7, factures, période future, obligations existantes | subscription ; preuve vérifiée | À réaliser |
-| Administration globale | accès spécifique, lecture seule boutiques/abonnements, statistiques SaaS | nouveaux endpoints platform/admin, tests PostgreSQL et HTTP | En cours |
-| Incidents / comptabilité | accès opérateur existant, journal append-only, compteurs attendus | endpoints SasPay existants ; aucune mutation financière ajoutée | À intégrer au shell admin |
-| E-mail technique SasPay | opt-in, accord fournisseur, jamais contact client ni abonnement | configuration backend et tests | À réaliser |
+| Lot | Implémentation actuelle | Travail obligatoire restant |
+| --- | --- | --- |
+| Socle et navigation | Graphite/Terracotta, deux thèmes, navigation mobile Accueil / Commandes / Ventes / Finances / Menu, hub Ventes, création rapide directe | Harmoniser toutes les pages et vérifier les navigateurs secondaires |
+| Accueil | Activité serveur 3/6/12 mois, ventes d’articles et commandes confirmées, deux modes de vente, priorités et démarrage | Dernières commandes unifiées ; priorités exhaustives : l’aperçu actuel annonce explicitement ses 20 groupages |
+| Statistiques | Écran existant branché sur analytics/business, thème partagé | Comparaison visuelle V4.6 et finalisation |
+| Catalogue | Recherche/tri/pagination globaux, variantes incluses sans N+1, options/pastilles/combinaisons/exclusions, édition/désactivation versionnées | Validation navigateur en cours ; rapprochement visuel des fiches détaillées ; vérifier toutes les interactions et limites |
+| Vente directe | Parcours existants conservés, accès égal à celui des groupages | Présentation par produit, statuts distincts, publication multiple avec bilan/reprise, stock/prix versionnés |
+| Groupages | Parcours métier existants conservés | Refonte complète du wizard et de Suivi/Dossier, neuf états et opérations annexes |
+| Commandes | Anciennes routes et détails conservés | Projection serveur unifiée avec type+ID, recherche/filtres/pagination globaux ; nouvelle liste et retours aux filtres |
+| Finances | Garde-fous et API existants conservés | Refonte complète avec sources éligibles, devis, frais, net, historique, réserves et statuts incertains |
+| Public / panier / checkout | Parcours et protections existants conservés | Regroupement stable par productId, variantes/quantités, livraison/GPS/manuel, récapitulatif et capacité e-mail |
+| Retour / suivi / récupération | Parcours existants conservés | Vérification de la preuve serveur, polling borné, reprise et OTP selon V4.6 |
+| Auth / boutique / profil / aide | Parcours existants conservés, thème partagé | Refonte complète et validations réelles, profil lecture seule quand non modifiable |
+| Abonnement marchand | API et mécanismes existants conservés | Refonte V4.6, prix serveur, essai, J−7, périodes futures, restrictions limitées au nouveau commerce |
+| Administration | Shell distinct, boutiques globales, SaaS, abonnements, incidents et comptabilité | Revue visuelle finale ; intégration MFA réelle avant accès production |
+| Secours e-mail SasPay | Politique backend préparée, désactivée par défaut | Capacité publique limitée et saisie avant récapitulatif ; accord fournisseur écrit et adresse réellement contrôlée |
 
-## Vérifications exécutées
+## Modifications backend
 
-- `git fetch origin main` : base locale à jour ; PR #83 concurrente en brouillon, non modifiée. Tickets #96, #84 et #98 consultés.
-- `npm test` dans Frontend, baseline : **54 fichiers / 559 tests réussis**. Première tentative sandbox refusée par l'accès aux dépendances ; relance locale autorisée réussie.
-- `mvnw.cmd --batch-mode --no-transfer-progress verify` initial : 1604 tests, 1602 réussis, 2 échecs de migrations. La migration 066 a été ajoutée pendant cette longue exécution : les tests lisaient le nouveau master source mais le master compilé antérieur. Les deux tests concernés (`SubscriptionBillingMigrationTests`, `SubscriptionMigrationTests`) ont ensuite réussi après recompilation. Ne pas présenter ce lancement initial comme un baseline entièrement vert.
-- Vérification ciblée `PlatformAdminHttpIntegrationTests,ModularityTests,OpenApiIntegrationTests,SubscriptionBillingMigrationTests,SubscriptionMigrationTests` : 25/26 réussis. Défaut SQL sur l’alias du mois corrigé ; relance plateforme en cours dans `.v46-platform-retest.log`.
-- Génération OpenAPI depuis `Backend/target/groupia-openapi.json` puis `npm run api:generate:snapshot` : réussie. Aucun modèle généré édité manuellement.
-- `npm run build` : réussi, avertissements existants de budgets SCSS et optional chaining. ESLint et Playwright ciblé relancés après ajout des écrans.
-- Prototype : lecture intégrale HTML + captures locales. L'ouverture `file://` par le navigateur intégré a été refusée par sa politique de protocole ; aucune tentative de contournement.
+### Administration globale
+
+Nouveau module fermé `platform`, migration additive 066 et ADR `Backend/docs/architecture-platform-read-model.md`.
+Contrats SQL de lecture versionnés publiés par les modules propriétaires ; aucune modification des migrations historiques.
+
+Endpoints `/api/platform/admin/access`, `/overview`, `/organizations`, `/organizations/{id}`, `/subscriptions`, `/subscriptions/analytics`.
+Lecture REPEATABLE READ, filtres bornés, pagination stable, dates Dakar, instant serveur, boutiques sans activité incluses.
+Périodes payées futures séparées des droits actuels. Revenu SaaS uniquement corroboré par facture, période et paiement affecté et vérifié ; fonds des commerçants exclus.
+MRR et revenu net renvoyés indisponibles avec explication quand les données ne permettent pas de les prouver. Cohorte d’essai définie explicitement.
+
+Grant révocable `PLATFORM_READ`, contrôle de compte actif, indépendant du rôle boutique, flag fermé par défaut.
+Audit append-only, limite atomique de lectures et réponses no-store. Aucun grant créé.
+En production, MFA récente exigée ; le login actuel ne l’émet pas : l’administration production reste donc fermée.
+Les droits de console financière SasPay restent séparés du grant plateforme.
+
+### Catalogue (modifications locales)
+
+Endpoint additif `GET /api/organizations/{organizationId}/products/search`, ancien endpoint conservé.
+Paramètres query, status, sort, page, size. Recherche littérale sur nom, description, SKU et valeurs JSON des variantes, y compris au-delà de la première page.
+Tri RECENT / OLDEST / NAME / VARIANTS avec identifiant de départage. Statistiques de statut sur tous les résultats de recherche.
+Snapshot REPEATABLE READ ; pagination des identifiants avant lecture groupée des variantes, sans pagination Hibernate d’une collection chargée par jointure.
+Permission VIEW_CATALOG exigée avant lecture. Contrat OpenAPI généré depuis le backend testé, puis client Angular régénéré.
+Aucune modification des identifiants, prix d’offres ou snapshots historiques.
+
+### Préparation e-mail technique SasPay
+
+`SaspayTechnicalEmailPolicy` avec flag désactivé, adresse et référence d’accord obligatoires pour activer.
+Rejet des domaines de démonstration configurés dans la politique.
+Autorisation uniquement ORDER / DIRECT_ORDER ; jamais SUBSCRIPTION_INVOICE.
+Injection exclusivement dans le payload sortant du provider, sans persistance comme contact client ni modification des snapshots.
+Contrôles précoces de PaymentTransactions et DirectCustomerPaymentInitiation adaptés.
+Documentation : `Backend/docs/saspay/TECHNICAL_EMAIL_V46.md`.
+Aucune adresse réelle ni preuve d’accord fournisseur configurée. Le branchement complet de la capacité publique et du formulaire client n’est pas terminé.
+
+### Statistiques commerciales consolidées
+
+L’API historique n’additionnait que les groupages. Le nouveau contrat public `directsales::api/DirectSalesAnalytics` publie des agrégats mensuels autorisés, sans accès du module ordering aux tables privées directes.
+L’accueil et les statistiques additionnent désormais les deux modes pour la période actuelle et la comparaison précédente. Les ventes directes sont comptées à leur date de confirmation, seulement dans les états commerciaux acceptés et avec une preuve immuable de règlement dont le montant et la devise correspondent au total accepté.
+Les frais de service et de livraison ne sont jamais ajoutés aux ventes d’articles. Une jointure multiplicative ne peut pas doubler les commandes ; l’évolution vers préparation/remise/clôture ne change pas leur mois d’acceptation.
+
+## Modifications Angular du catalogue (locales)
+
+Le store lit une seule page complète serveur, invalide immédiatement les réponses anciennes aux changements de recherche/session/boutique et revient à la dernière page valide après archivage.
+Les champs de recherche restent accessibles pendant le chargement et quand aucun résultat ne correspond.
+
+La création utilise des dimensions d’options, valeurs en pastilles, produit cartésien limité à 100, cases à cocher pour exclure les combinaisons, puis SKU/unité/poids/volume avancés.
+Le produit simple conserve la variante DEFAULT créée par le serveur ; le client ne fabrique aucune clé canonique ni identifiant persistant.
+Édition et désactivation des variantes existantes par leurs identifiants et version de produit, confirmation avant désactivation ; rafraîchissement explicite après conflit.
+Photos, ajout unitaire de variantes existant, archivage et restauration conservés.
+
+## Résultats de vérification
+
+| Vérification | Résultat constaté |
+| --- | --- |
+| Baseline Angular avant modifications | 54 fichiers / 559 tests réussis |
+| Checkpoint 400e05ad : Angular | 54 fichiers / 560 tests ; lint et build réussis |
+| Checkpoint 400e05ad : plateforme PostgreSQL/HTTP | 5/5 ; défaut initial d’alias SQL corrigé |
+| Checkpoint 400e05ad : navigation + admin Chromium | 19/19 ; puis 9/9 de revue visuelle |
+| Checkpoint 229e6592 : accueil Chromium | 24/24 |
+| Checkpoint 229e6592 : Angular | 55 fichiers / 562 tests ; lint réussi |
+| SasPay / secours / Modulith | 57/57, dont 37 intégrations SasPay et 15 contrats HTTP hébergés |
+| Versements après correction de fixture FK | 51/51 |
+| Verify local sur 229e6592 | **1 612 tests, 0 échec, 0 erreur** ; commande finale en échec de format car les nouveaux fichiers catalogue ont été écrits pendant son exécution |
+| Catalogue + OpenAPI + Modulith local | **56/56 réussis**, dont 39 tests catalogue ; `.v46-catalog-tests.log` |
+| Angular catalogue final | **57 fichiers / 567 tests réussis**, y compris invalidation et dernière page après mutation |
+| Lint catalogue | Réussi après correction no-control-regex |
+| Chromium complet sur checkpoint antérieur | **357 réussis / 46 échoués**, `.v46-full-e2e.log`, jamais présenté comme vert |
+| Chromium de reprise | 127/133 réussis ; 6 erreurs de sélecteur/attente/capture corrigées ; **59/59 réussis** à la relance `.v46-catalog-retest.log` |
+| Statistiques directes / consolidées | 26 tests réussis à la première passe ; 2 erreurs de fixture de remplacement de bean corrigées ; **2/2 réussis** à la relance, soit 28 scénarios validés ; Modulith et sécurité HTTP inclus |
+| Audit npm après cross-spawn 7.1.2 | 0 constat production ; 9 modérés complets ; aucun high/critical |
+| Migrations 001–022 / secrets | Contrôles locaux du premier checkpoint et CI sécurité réussis |
+
+Analyse des 46 échecs Chromium : attentes du titre d’accueil et de son état vide à actualiser ; assertion historique de base 16px à adapter à la référence V4.6 14px tout en conservant zoom/reflow/cibles ; vrai contraste insuffisant de bordure corrigé en `#858b94` ; deux scénarios interrompus par l’overlay de compilation durant l’écriture des nouveaux composants, à rejouer.
+Les références visuelles ne justifient aucune baisse du contraste requis. Les scénarios de clavier, cibles 44px, reflow et contraste restent actifs.
+
+Le premier verify historique avait deux échecs de migrations à cause d’une ressource compilée antérieure à l’ajout de 066 ; relances réussies.
+Le verify suivant avait 51 erreurs de setup de versements, causées par la nouvelle FK plateforme ; TRUNCATE de fixture explicitement corrigé et tests relancés.
+Ces tentatives ne constituent pas des validations complètes réussies.
+
+### GitHub Actions
+
+Run `46818928198` sur 400e05ad : sécurité réussie ; frontend échoué sur vulnérabilité critique cross-spawn ; backend échoué sur fixture.
+Correctifs publiés dans 229e6592.
+Run `46892702646` sur 229e6592 : **backend et sécurité réussis** ; audit npm, lint, unitaires et build frontend réussis ; frontend final en échec sur les attentes navigateur, corrigées localement depuis.
+Avis corrigé : [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
+Ne pas prétendre que toute la PR est verte avant vérification du prochain commit.
+
+## Écarts et validations avant production
+
+- Tous les lots « restant » ci-dessus sont obligatoires, pas facultatifs.
+- Administration production sans MFA réelle : fermée volontairement, non prête à ouvrir.
+- E-mail partagé : accord écrit SasPay requis concernant destinataire, reçus et confidentialité ; jamais supposé par la présence d’une référence de configuration.
+- Les cartes catalogue gardent pour le moment davantage d’actions visibles que la maquette ; rapprochement visuel à poursuivre.
+- Couverture Firefox/WebKit et vérification des parcours complets avec backend local réel à terminer.
+- Captures d’admin Angular conservées sous `docs/ux/evidence/`. Captures de catalogue en cours sous les sorties Playwright.
+- Les screenshots historiques de tests dans `Frontend/docs/product-ux-v2/captures/` sont **suivis par Git** et ont été régénérés par la suite ; sauvegarder les preuves choisies puis ne conserver que les modifications intentionnelles.
+- Les tickets #96, #84, #98 ont été consultés ; actualisation factuelle à effectuer après validation.
 
 ## Garde-fous
 
-## Checkpoint suivant — accueil, dépendances et préparation SasPay
+Aucun paiement ou retrait réel, déploiement production, fusion automatique ou modification du .env.
+Aucun secret, adresse technique réelle ou grant administrateur ajouté.
+Les gates LIVE, réserves, preuves de paiement, arrondis et historiques financiers restent sous contrôle serveur.
+Le refus d’ouverture file:// du prototype par le navigateur intégré a été respecté : source intégrale et captures locales examinées, pas de contournement.
 
-- Accueil restructuré : en-tête compact, activité commerciale des deux modes, choix de période serveur 3/6/12 mois, deux cartes équivalentes, priorités et démarrage guidé. Le graphique ne donne plus une hauteur fictive aux valeurs nulles. **24 scénarios Chromium d’accueil réussis**, y compris thèmes, clavier, zoom 200 %, boutique changée pendant une réponse et perte de session. La liste des dernières commandes reste explicitement limitée aux groupages : la projection des commandes unifiées reste à réaliser.
-- Précision des indicateurs plateforme : les nombres JSON non représentables exactement sont refusés avant affichage (tests ajoutés).
-- CI du commit `400e05ad`, run `46818928198` : sécurité réussie ; frontend bloqué par l’avis critique cross-spawn GHSA-ghv9-86vm-4v8m ; backend échoué. Le lock npm est mis à jour **7.0.6 → 7.1.2**, sans élargir d’exception. Audit local ensuite réussi : **0 constat production, 9 modérés dans l’arbre complet, aucun high/critical**. Source : https://github.com/advisories/GHSA-ghv9-86vm-4v8m.
-- Suite backend locale `verify` : **1609 tests, 0 assertion échouée, 51 erreurs** toutes dans le setup de `MerchantSettlementIntegrationTests` (nouvelle FK `platform_admin_grants` non incluse dans le TRUNCATE de la base de test). Fixture corrigée explicitement ; **51/51 tests de versements réussis** après correction (`.v46-settlement-retest.log`). Un nouveau verify complet reste obligatoire.
-- Secours e-mail : politique backend désactivée par défaut, référence d’accord fournisseur et vraie adresse obligatoires à l’activation, domaines de démonstration refusés, cible abonnement exclue. Injection uniquement dans le payload sortant, aucune mutation des coordonnées/snapshots. Contrôles précoces de PaymentTransactions et DirectCustomerPaymentInitiation adaptés. Documentation `Backend/docs/saspay/TECHNICAL_EMAIL_V46.md`. Tests ciblés en cours dans `.v46-email-tests.log` (session 66502). Aucun secret/adresse réelle configuré.
-- Le client public doit encore recevoir une capacité limitée et demander l’e-mail avant le récapitulatif si le secours est désactivé. Ce branchement n’est pas terminé. Aucun accord écrit SasPay n’a été supposé.
-- Derniers changements après `400e05ad` encore locaux : accueil + tests, politique e-mail + tests, fixture backend, lock npm, précision plateforme, rapport. Les relire avec `git diff`, vérifier les exécutions en cours, puis committer/pousser sur la même PR #109.
-- Tests frontend après ces changements : **55 fichiers / 562 tests réussis**, ESLint réussi. Tests ciblés secours/SasPay/Modulith : **57/57 réussis**, dont 37 intégrations SasPay, 15 contrats HTTP hébergés et 2 tests de politique. `.v46-audit-details.json` est une sortie locale non destinée à Git ; les références utilisateur `docs/ux-reference/` restent non suivies et intactes.
-- Suite navigateur complète lancée : `.v46-full-e2e.log`, session exec **43858**. Les captures générées par les tests historiques se trouvent aussi dans `Frontend/docs/product-ux-v2/captures/` (sorties locales ignorées). Conserver les preuves pertinentes sous `docs/ux/evidence/` avant une nouvelle exécution.
+## Reprise précise
 
-Aucun paiement réel, retrait réel, déploiement, fusion ou modification du `.env`. Les seuils et autorisations financières restent sous contrôle serveur. L'accord écrit SasPay sur l'adresse commune, les reçus et la confidentialité reste un prérequis externe ; aucun accord supposé.
+1. Lire ce rapport, `git status` et les diff. Rester sur la branche et la PR indiquées.
+2. Les relances catalogue (59/59), Angular (567), lint et statistiques directes sont terminées. **Ne plus modifier les sources Angular pendant une suite navigateur**, car le reload/overlay invalide ses résultats.
+3. Captures des options, de la liste catalogue et de l’accueil réellement rendus dans Chromium inspectées ; preuves sélectionnées sous docs/ux/evidence.
+4. Publier le checkpoint dans #109, relancer E2E complets et contrôler la CI ; les écarts visuels et parcours globaux restent à poursuivre.
+5. Poursuivre sans arrêt les commandes unifiées, vente directe, groupages, finances, public/checkout et tous les autres lots. Ne pas conclure après le catalogue.
+6. Avant livraison : mvnw.cmd test + verify, Angular unit/lint/build, E2E complets, navigateurs, contrôle migrations/secrets et toutes les Actions sur le dernier SHA.
+7. Fournir le rapport final uniquement en distinguant réalisé, testé, écart et prérequis externe.
 
-## Reprise
-
-### Checkpoint du 2 décembre — implémentation effective, non terminée
-
-- Thèmes Graphite/Terracotta communs, typographie système, dimensions et surfaces V4.6. Navigation mobile Accueil / Commandes / Ventes / Finances / Menu ; hub `/app/ventes` ; création rapide offre directe ajoutée.
-- Nouveau module fermé `platform`, migration additive 066 et ADR `Backend/docs/architecture-platform-read-model.md`. Projections SQL versionnées explicitement publiées par les modules propriétaires. Aucun changement de table historique métier.
-- API `/api/platform/admin/access`, `/overview`, `/organizations`, `/organizations/{id}`, `/subscriptions`, `/subscriptions/analytics`. Pagination, recherche littérale, filtres bornés, instant serveur, snapshot REPEATABLE READ, périodes futures séparées, revenu brut SaaS corroboré par facture/période/paiement affecté. MRR et revenu net explicitement indisponibles quand non prouvés.
-- Grants révocables `PLATFORM_READ` indépendants des boutiques, flag désactivé par défaut, audit append-only, limite atomique 120 lectures/minute/acteur. Aucun grant créé. MFA récente exigée en production ; le login actuel ne la produit pas, donc administration production fermée. Intégration MFA complète toujours à réaliser/valider.
-- Shell `/administration` et pages Vue d’ensemble / Boutiques / Abonnements / Incidents / Comptabilité connectés aux API. Ancienne console incidents conservée. Données de lecture invalidées aux changements de session, états chargement/erreur/vide. L’accès financier SasPay reste distinct du grant plateforme.
-- Tests ajoutés : sécurité HTTP, révocation, boutiques sans transactions, droits actifs/futurs/suspendus, recettes vérifiées, filtres, limite et MFA refusée ; Playwright responsive 320/390/768/1440 clair/sombre avec données synthétiques uniquement dans les tests.
-- Checkpoint publié : commit `400e05ad`, PR unique en brouillon [#109](https://github.com/ErenZone01/groupia-ai/pull/109). Continuer sur cette branche et cette PR. Ne pas prétendre que GitHub Actions ou le périmètre complet sont validés. Les autres lots de la matrice restent à implémenter, pas seulement à tester.
-
-Résultats du checkpoint : `PlatformAdminHttpIntegrationTests` **5/5**, Angular **54 fichiers / 560 tests réussis**, ESLint réussi, Chromium **19/19 scénarios ciblés réussis** (navigation + administration). Les captures 1440 clair et 320 sombre ont été inspectées. Localisation française des nombres et présentation des cinq destinations admin à 320 px améliorées après inspection ; relance visuelle dédiée dans `.v46-admin-visual-retest.log`. Migrations historiques 001–022 intactes, contrôle `check_migrations.py` réussi.
-
-La suite backend complète est lancée dans `.v46-backend-verify.log` (session exec 22424). Ne pas modifier les migrations sources pendant cette exécution. Lire son résultat avant de conclure. Tests globaux Playwright, Firefox/WebKit, CI GitHub, MFA réelle et autres lots encore non validés.
-
-Prochaine reprise : consulter `.v46-backend-verify.log` et `.v46-admin-visual-retest.log`, corriger leurs échecs, conserver des captures réelles dans un dossier de preuves, puis poursuivre accueil/commandes unifiées/catalogue/parcours publics/fallback SasPay et autres lots. Ne pas arrêter après ce checkpoint. Les tests de navigation ont été adaptés aux cinq nouvelles destinations. Pour l’e-mail de secours, la préparation doit aussi tenir compte du contrôle précoce dans `PaymentTransactions` (vers ligne 309), des contrôles de `DirectCustomerPaymentInitiation`, et de l’exclusion explicite des abonnements ; un simple changement dans le provider serait insuffisant.
-
-Lire ce rapport, `git status`, le diff et les journaux `.v46-*.log` (locaux, non destinés à Git). Reprendre les lots non validés de la matrice, sans recréer une branche/PR ni activer un fournisseur. Actualiser ce fichier à chaque checkpoint. Les succès de l'ancienne PR #108 ne sont pas présentés comme des tests de cette refonte.
+Journaux `.v46-*.log` locaux non destinés à Git. `.v46-audit-details.json` est une sortie locale d’audit, pas un livrable. Préserver les références utilisateur non suivies.

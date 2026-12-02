@@ -43,6 +43,8 @@ export type { Restore$Params as Restore$Params } from './fn/catalog-controller/r
 export { restore as restore } from './fn/catalog-controller/restore';
 export type { Archive$Params as Archive$Params } from './fn/catalog-controller/archive';
 export { archive as archive } from './fn/catalog-controller/archive';
+export type { SearchCatalog$Params as SearchCatalog$Params } from './fn/catalog-controller/search-catalog';
+export { searchCatalog as searchCatalog } from './fn/catalog-controller/search-catalog';
 export type { ReorderProductMedia$Params as ReorderProductMedia$Params } from './fn/product-media-controller/reorder-product-media';
 export { reorderProductMedia as reorderProductMedia } from './fn/product-media-controller/reorder-product-media';
 export type { MediaGallery$Params as MediaGallery$Params } from './fn/product-media-controller/media-gallery';

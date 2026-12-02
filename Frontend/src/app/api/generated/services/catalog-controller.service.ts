@@ -14,6 +14,7 @@ import { addVariant } from '../fn/catalog-controller/add-variant';
 import { AddVariant$Params } from '../fn/catalog-controller/add-variant';
 import { archive } from '../fn/catalog-controller/archive';
 import { Archive$Params } from '../fn/catalog-controller/archive';
+import { CatalogSearchPage } from '../models/catalog-search-page';
 import { create1 } from '../fn/catalog-controller/create-1';
 import { Create1$Params } from '../fn/catalog-controller/create-1';
 import { deactivateVariant } from '../fn/catalog-controller/deactivate-variant';
@@ -26,6 +27,8 @@ import { ProductPage } from '../models/product-page';
 import { ProductView } from '../models/product-view';
 import { restore } from '../fn/catalog-controller/restore';
 import { Restore$Params } from '../fn/catalog-controller/restore';
+import { searchCatalog } from '../fn/catalog-controller/search-catalog';
+import { SearchCatalog$Params } from '../fn/catalog-controller/search-catalog';
 import { update } from '../fn/catalog-controller/update';
 import { Update$Params } from '../fn/catalog-controller/update';
 import { updateVariant } from '../fn/catalog-controller/update-variant';
@@ -277,6 +280,33 @@ export class CatalogControllerService extends BaseService {
     const resp = this.archive$Response(params, context);
     return resp.pipe(
       map((r: StrictHttpResponse<ProductView>): ProductView => r.body)
+    );
+  }
+
+  /** Path part for operation `searchCatalog()` */
+  static readonly SearchCatalogPath = '/api/organizations/{organizationId}/products/search';
+
+  /**
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `searchCatalog()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  searchCatalog$Response(params: SearchCatalog$Params, context?: HttpContext): Observable<StrictHttpResponse<CatalogSearchPage>> {
+    const obs = searchCatalog(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `searchCatalog$Response()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  searchCatalog(params: SearchCatalog$Params, context?: HttpContext): Observable<CatalogSearchPage> {
+    const resp = this.searchCatalog$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<CatalogSearchPage>): CatalogSearchPage => r.body)
     );
   }
 

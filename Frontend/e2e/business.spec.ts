@@ -17,7 +17,7 @@ for (const [width, theme] of [
     ).toBeVisible();
     await page.getByLabel('Nom de la boutique').fill('La boutique de Mame');
     await page.getByRole('button', { name: 'Créer ma boutique' }).click();
-    await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bonjour Awa', exact: true })).toBeVisible();
     await page.goto('/app/products');
     await page.getByRole('button', { name: 'Ajouter un produit', exact: true }).click();
     await page.getByLabel('Nom du produit').fill('Chemise en lin');
@@ -128,8 +128,9 @@ test('création produit avec options et SKU facultatif', async ({ page }) => {
   await page.getByRole('button', { name: 'Ajouter un produit', exact: true }).click();
   await page.getByLabel('Nom du produit').fill('Chaussures');
   await page.getByRole('button', { name: 'Ajouter une option', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Option', exact: true }).selectOption('shoeSize');
-  await page.getByLabel('Valeur', { exact: true }).fill('42');
+  await page.getByRole('combobox', { name: 'Type d’option 1', exact: true }).selectOption('shoeSize');
+  await page.getByLabel('Valeur de l’option 1', { exact: true }).fill('42');
+  await page.getByRole('button', { name: 'Ajouter la valeur à l’option 1' }).click();
   await page.getByRole('button', { name: 'Créer le produit', exact: true }).click();
   await page.getByRole('button', { name: 'Fermer', exact: true }).click();
   await page.getByRole('button', { name: /Variantes/ }).click();
@@ -161,7 +162,7 @@ for (const width of [360, 768, 1440])
       await session(page);
       await mockApi(page, { status: 'OPEN' });
       for (const [path, title, name] of [
-        ['/app/products', 'Vos produits', 'catalogue'],
+        ['/app/products', 'Catalogue', 'catalogue'],
         ['/app/groupages', 'Groupages', 'groupages'],
         ['/app/groupages/' + groupId, 'Les essentiels de la rentrée', 'detail'],
         ['/public/groupages/' + publicId, 'Les essentiels de la rentrée', 'public'],
@@ -230,8 +231,8 @@ test('production : connexion et client généré fonctionnels', async ({ page })
   await page.getByLabel('Numéro de téléphone').fill('+221771234567');
   await page.getByLabel('Mot de passe', { exact: true }).fill('une phrase suffisamment longue');
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bonjour Awa', exact: true })).toBeVisible();
   await page.goto('http://127.0.0.1:4300/app/products');
   await expect(page.getByRole('heading', { name: 'Chemise en lin', exact: true })).toBeVisible();
-  expect(state.calls.some((c) => c.path.endsWith('/products'))).toBe(true);
+  expect(state.calls.some((c) => c.path.endsWith('/products/search'))).toBe(true);
 });

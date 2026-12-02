@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import sn.groupia.directsales.api.DirectSalesAnalytics;
 import sn.groupia.ordering.api.dto.BusinessAnalyticsView;
 import sn.groupia.ordering.application.query.BusinessAnalyticsReadModel;
 import sn.groupia.ordering.application.query.BusinessAnalyticsReadModel.MonthlyTotals;
@@ -29,12 +30,17 @@ public class BusinessAnalyticsService {
     private final BusinessAnalyticsReadModel readModel;
     private final OrganizationAccess access;
     private final Clock clock;
+    private final DirectSalesAnalytics direct;
 
     BusinessAnalyticsService(
-            BusinessAnalyticsReadModel readModel, OrganizationAccess access, Clock clock) {
+            BusinessAnalyticsReadModel readModel,
+            OrganizationAccess access,
+            Clock clock,
+            DirectSalesAnalytics direct) {
         this.readModel = readModel;
         this.access = access;
         this.clock = clock;
+        this.direct = direct;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -51,9 +57,9 @@ public class BusinessAnalyticsService {
         Instant comparisonStart = firstMonth.minusYears(1).atDay(1).atStartOfDay(DAKAR).toInstant();
         Instant comparisonEnd = now.minusYears(1).toInstant();
 
-        Map<String, MonthlyTotals> current = index(readModel.monthly(organizationId, start, end));
+        Map<String, MonthlyTotals> current = monthly(organizationId, start, end);
         Map<String, MonthlyTotals> previous =
-                index(readModel.monthly(organizationId, comparisonStart, comparisonEnd));
+                monthly(organizationId, comparisonStart, comparisonEnd);
         var points = new ArrayList<BusinessAnalyticsView.MonthlyPoint>(months);
         BigDecimal sales = BigDecimal.ZERO;
         BigDecimal previousSales = BigDecimal.ZERO;
@@ -102,8 +108,23 @@ public class BusinessAnalyticsService {
                 List.copyOf(points));
     }
 
-    private static Map<String, MonthlyTotals> index(java.util.List<MonthlyTotals> facts) {
-        return facts.stream().collect(Collectors.toMap(MonthlyTotals::month, Function.identity()));
+    private Map<String, MonthlyTotals> monthly(UUID organizationId, Instant from, Instant to) {
+        var totals =
+                readModel.monthly(organizationId, from, to).stream()
+                        .collect(Collectors.toMap(MonthlyTotals::month, Function.identity()));
+        for (var point : direct.monthly(organizationId, from, to)) {
+            totals.merge(
+                    point.month(),
+                    new MonthlyTotals(point.month(), point.confirmedOrders(), point.goodsSales()),
+                    (grouped, directSales) ->
+                            new MonthlyTotals(
+                                    grouped.month(),
+                                    Math.addExact(
+                                            grouped.confirmedOrders(),
+                                            directSales.confirmedOrders()),
+                                    grouped.goodsSales().add(directSales.goodsSales())));
+        }
+        return totals;
     }
 
     private static BigDecimal percentage(BigDecimal current, BigDecimal previous) {

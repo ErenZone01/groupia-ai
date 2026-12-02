@@ -5,6 +5,7 @@ import { Select } from '../../shared/forms/select';
 import { Button } from '../../shared/ui/button';
 export interface VariantDraft {
   sku: string;
+  saleUnit?: string;
   options: { key: string; value: string }[];
   weight: number | null;
   volume: number | null;

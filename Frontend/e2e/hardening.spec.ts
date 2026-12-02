@@ -43,12 +43,12 @@ for (const width of [360, 1440])
       }),
     );
     await page.goto(origin + '/accueil');
-    await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bonjour Awa', exact: true })).toBeVisible();
     await expect(page.locator('g-sales-chart')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Voir les statistiques' })).toBeVisible();
     await noOverflow(page);
     await page
-      .getByRole('link', { name: 'Groupages', exact: true })
+      .getByRole('link', { name: 'Gérer mes groupages', exact: true })
       .filter({ visible: true })
       .first()
       .click();

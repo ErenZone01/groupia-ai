@@ -5,23 +5,25 @@
     </nav>
     <header class="heading">
       <p class="eyebrow">Groupia · Vente directe</p>
-      <h1>{{ receipt() ? 'Votre commande est enregistrée' : 'Vos coordonnées' }}</h1>
-      <p>Préparez une commande sans compte. Aucun paiement n'est demandé à cette étape.</p>
+      <h1>{{ receipt() ? 'Votre commande est enregistrée' : review() ? 'Vérifiez votre commande' : 'Vos coordonnées' }}</h1>
+      <p>Préparez une commande sans compte et vérifiez le montant avant de confirmer.</p>
     </header>
 
     @if (receipt(); as saved) {
       <section class="draft-confirmation" role="status" aria-live="polite">
-        <p class="eyebrow">Commande enregistrée · Sans paiement</p>
+        <p class="eyebrow">Commande enregistrée</p>
         <h2>Référence {{ saved.orderNumber }}</h2>
-        <p>Votre demande a été enregistrée par Groupia. La boutique devra confirmer la disponibilité,
-          le retrait ou la livraison. <strong>Aucun paiement n'a été effectué.</strong></p>
+        <p>Votre commande a été enregistrée. Le suivi sécurisé indique son état de paiement et les étapes de préparation et de remise.</p>
+        @if (hosted.busy()) { <p role="status">Préparation du paiement sécurisé…</p> }
+        @if (hosted.error()) { <p role="alert">{{ hosted.error() }}</p> }
+        @if (checkoutUrl(); as url) { <a class="action-link" [href]="url">Continuer sur SasPay</a> }
         <dl class="review-grid">
           <div><dt>Référence à conserver</dt><dd>{{ saved.orderNumber }}</dd></div>
           <div><dt>Mode de remise</dt><dd>{{ saved.fulfillmentMethod === 'PICKUP' ? 'Retrait' : 'Livraison à confirmer' }}</dd></div>
           @if (saved.acceptedTotalXof !== null) {
             <div><dt>Total accepté</dt><dd>{{ money(saved.acceptedTotalXof, saved.currency) }}</dd></div>
           }
-          <div><dt>Paiement</dt><dd>Non disponible pour le moment</dd></div>
+          <div><dt>Paiement</dt><dd>{{ hosted.started() ? 'À vérifier dans le suivi' : 'Aucun paiement demandé' }}</dd></div>
         </dl>
         <p>Le lien ci-dessous est personnel. Toute personne qui le possède peut voir
           le statut de votre commande. Conservez-le et ne le partagez qu'avec une personne de confiance.</p>
@@ -51,7 +53,7 @@
         </div>
       }
 
-      <div class="layout">
+      <div class="layout" [class.review]="review()">
         <section class="form-card" aria-label="Vos informations">
           @if (submitError()) {
             <div class="notice problem" role="alert">
@@ -102,14 +104,19 @@
                 }
               </dl>
               @if (shippingPreview(); as estimate) {
+                <h2>Articles et montant</h2>
+                @for (line of quote()?.lines; track line.offerId) {
+                  <div class="line"><div><strong>{{ line.quantity }} × {{ line.productName }}</strong><small>{{ variantLabel(line.attributes) }}</small></div>
+                    <span>{{ money(line.lineTotalXof, 'XOF') }}</span></div>
+                }
+                <div class="subtotal"><span>Articles</span><strong>{{ money(estimate.goodsSubtotalXof, estimate.currency) }}</strong></div>
+                <div class="subtotal"><span>Frais de service</span><strong>{{ money(estimate.platformFeeXof, estimate.currency) }}</strong></div>
+                <div class="subtotal"><span>Livraison</span><strong>{{ money(estimate.shippingFeeXof ?? undefined, estimate.currency) }}</strong></div>
+                <div class="subtotal"><strong>Total à accepter</strong><strong>{{ money(estimate.totalXof ?? undefined, estimate.currency) }}</strong></div>
                 <p class="field-help">
-                  @if (estimate.shippingQuoted && estimate.totalXof !== null) {
-                    Total estimé : {{ money(estimate.totalXof, estimate.currency) }}.
-                  } @else {
-                    {{ shippingMessage }}
-                  }
-                  Aucun paiement ne peut être effectué à ce stade.
+                  Le serveur revérifiera ce montant lors de la confirmation.
                 </p>
+                @if (hostedCheckout) { <p class="location-note">Vous choisirez votre moyen de paiement sur SasPay. Des frais supplémentaires peuvent être appliqués par le partenaire ou l’opérateur. Vérifiez le montant final avant de valider.</p> }
               }
               @if (quote()?.draftCreationAvailable) {
                 @if (shippingPreview()?.status === 'QUOTED' && shippingPreview()?.totalXof !== null) {
@@ -118,12 +125,12 @@
                       [disabled]="submitting()" (change)="amountAccepted.set($any($event.target).checked)" />
                     <span>J'accepte le total indiqué de
                       <strong>{{ money(shippingPreview()!.totalXof!, 'XOF') }}</strong>
-                      pour créer une commande <strong>sans paiement immédiat</strong>.
+                      {{ hostedCheckout ? 'avant de continuer sur SasPay.' : 'pour créer une commande sans paiement immédiat.' }}
                     </span>
                   </label>
                   <button type="button" class="confirm-place"
                     [disabled]="!canSubmitDraft" (click)="submitDraft()">
-                    {{ submitting() ? 'Enregistrement…' : 'Confirmer ma commande' }}
+                    {{ submitting() ? 'Préparation…' : hostedCheckout ? 'Confirmer et payer' : 'Confirmer ma commande' }}
                   </button>
                 } @else {
                   <p class="location-note" role="status">{{ shippingMessage }}
@@ -175,8 +182,8 @@
                     <span class="field-error">Vérifiez votre numéro et son indicatif.</span>
                   }
                 </label>
-                <label>Email <span class="optional">(facultatif)</span>
-                  <input gInput type="email" name="email" email autocomplete="email"
+                <label>Email <span class="optional">{{ emailRequired ? '(requis pour le paiement)' : '(facultatif)' }}</span>
+                  <input gInput type="email" name="email" email autocomplete="email" [required]="emailRequired"
                     maxlength="254" [(ngModel)]="contact.email" placeholder="exemple@email.com" />
                 </label>
               </section>
@@ -365,9 +372,12 @@
               </section>
 
               <div class="form-footer">
+                @if (policy.loading()) { <p role="status">Vérification des conditions de paiement…</p> }
+                @if (policy.failed()) { <p role="alert">Les conditions de paiement sont indisponibles.
+                  <button type="button" (click)="policy.load('DIRECT_ORDER')">Réessayer</button></p> }
                 <p>Vos informations seront transmises à la boutique uniquement si vous confirmez
                   la commande. Aucun paiement ne sera déclenché.</p>
-                <button type="submit" [disabled]="!form.valid || !quote() || loading() || !!error() || !locationReady">
+                <button type="submit" [disabled]="!form.valid || !quote() || loading() || !!error() || !locationReady || policy.loading() || policy.failed()">
                   Vérifier mon récapitulatif
                 </button>
               </div>
@@ -375,6 +385,7 @@
           }
         </section>
 
+        @if (!review()) {
         <aside class="summary-card" aria-label="Récapitulatif du panier">
           <p class="eyebrow">Votre sélection</p>
           <h2>{{ quote()?.displayName || 'Commande directe' }}</h2>
@@ -419,11 +430,17 @@
               Si les prix changent, une nouvelle acceptation sera nécessaire.</p>
           </div>
           <div class="payment-state" role="note">
-            <strong>Paiement non disponible</strong>
-            <p>Créer une commande ne réserve pas les articles et ne déclenche aucun débit.</p>
+            @if (hostedCheckout) {
+              <strong>Paiement sécurisé sur SasPay</strong>
+              <p>Après confirmation, choisissez votre moyen de paiement sur SasPay. Des frais supplémentaires peuvent être appliqués par le partenaire ou l’opérateur. Vérifiez le montant final avant de valider.</p>
+            } @else {
+              <strong>Paiement non disponible à cette étape</strong>
+              <p>La création de commande ne déclenche aucun débit. Consultez ensuite son suivi sécurisé.</p>
+            }
           </div>
           <a class="back-to-cart" [routerLink]="['/v', publicId(), 'panier']">Modifier les articles</a>
         </aside>
+        }
       </div>
     }
   </div>

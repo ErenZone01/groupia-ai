@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { CheckoutPaymentPolicy } from '../checkout/checkout-payment-policy';
+import { DirectHostedCheckout } from './direct-hosted-checkout';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -61,6 +64,9 @@ describe('Vente directe : préparation des coordonnées', () => {
     TestBed.configureTestingModule({
       providers: [
         DirectCartStore,
+        { provide: CheckoutPaymentPolicy, useValue: { load: vi.fn(), hosted: signal(false), emailRequired: signal(false),
+          loading: signal(false), failed: signal(false), acceptsEmail: vi.fn(() => true) } },
+        { provide: DirectHostedCheckout, useValue: { reset: vi.fn(), initiate: vi.fn(), busy: signal(false), started: signal(false), error: signal('') } },
         { provide: DirectSalesApi, useValue: api },
         { provide: ActivatedRoute, useValue: { paramMap: params.asObservable() } },
       ],

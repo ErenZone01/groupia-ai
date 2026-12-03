@@ -52,6 +52,7 @@
 .pending-total p,.payment-state p { margin-top:7px; color:var(--muted); font-size:12px; line-height:1.65; }
 .back-to-cart { display:inline-flex; margin-top:18px; font-size:13px; color:var(--primary); font-weight:650; }
 .review-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin:0; }
+.layout.review { grid-template-columns:minmax(0,720px); justify-content:center; }
 .review-grid div { display:grid; gap:5px; min-width:0; overflow-wrap:anywhere; }
 .review-grid dt { color:var(--muted); font-size:12px; }
 .review-grid dd { font-weight:650; font-size:14px; margin:0; }

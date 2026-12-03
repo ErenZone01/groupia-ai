@@ -12,6 +12,8 @@ import { Select } from '../../shared/forms/select';
 import { money, variantLabel } from '../../shared/utils/display';
 import { apiMessage } from '../../core/http/api-error';
 import { DirectGeoPoint, DirectLocationMap, validDirectGeoPoint } from './direct-location-map';
+import { CheckoutPaymentPolicy } from '../checkout/checkout-payment-policy';
+import { DirectHostedCheckout } from './direct-hosted-checkout';
 
 interface DirectCustomerLocation {
   country: 'SN';
@@ -32,15 +34,19 @@ interface DirectCustomerContact {
 type FulfillmentMode = 'PICKUP' | 'DELIVERY';
 type LocationMode = 'CHOICE' | 'MAP' | 'MANUAL' | 'CONFIRMED';
 
-/** Customer-side direct draft creation. Payment is explicitly unavailable. */
+/** Anonymous checkout; hosted payment remains subject to the server's financial gates. */
 @Component({
   selector: 'g-direct-checkout-page',
+  providers: [CheckoutPaymentPolicy, DirectHostedCheckout],
   imports: [FormsModule, RouterLink, PublicShell, Input, Select, DirectLocationMap],
   templateUrl: './direct-checkout.page.html',
   styleUrl: './direct-checkout.page.scss',
 })
 export class DirectCheckoutPage {
   readonly cart = inject(DirectCartStore);
+  readonly policy = inject(CheckoutPaymentPolicy);
+  readonly hosted = inject(DirectHostedCheckout);
+  readonly checkoutUrl = signal<string | null>(null);
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(DirectSalesApi);
   private readonly browser = inject(DOCUMENT).defaultView;
@@ -114,6 +120,8 @@ export class DirectCheckoutPage {
       this.publicId.set(id);
       this.cart.forShop(id);
       this.resetPersonalData();
+      this.hosted.reset(); this.checkoutUrl.set(null);
+      void this.policy.load('DIRECT_ORDER');
       void this.refresh();
     });
     inject(DestroyRef).onDestroy(() => {
@@ -402,6 +410,8 @@ export class DirectCheckoutPage {
       && !this.shippingBusy() && !this.shippingError()
       && price?.status === 'QUOTED' && price.shippingQuoted && price.totalXof !== null
       && this.amountAccepted()
+      && !this.policy.loading() && !this.policy.failed()
+      && (!this.hostedCheckout || this.policy.acceptsEmail(this.contact.email))
       && (this.fulfillment === 'PICKUP' || this.locationMode() === 'MANUAL'
           || (this.locationMode() === 'CONFIRMED'
             && !this.coverageBusy() && this.deliveryCoverage()?.status === 'INSIDE_ZONE'));
@@ -409,7 +419,8 @@ export class DirectCheckoutPage {
 
   showReview() {
     if (this.quote() && this.deliveryPolicy() && !this.loading() && !this.error()
-      && this.cart.items().length && this.locationReady) {
+      && this.cart.items().length && this.locationReady && !this.policy.loading() && !this.policy.failed()
+      && (!this.hostedCheckout || this.policy.acceptsEmail(this.contact.email))) {
       this.amountAccepted.set(false);
       this.submitError.set('');
       this.review.set(true);
@@ -440,6 +451,8 @@ export class DirectCheckoutPage {
   async submitDraft() {
     if (!this.canSubmitDraft || this.receipt()) return;
     const shop = this.publicId();
+    const sequence = this.sequence;
+    const pay = this.hostedCheckout;
     const quoted = this.quote();
     const price = this.shippingPreview();
     if (!quoted || !price || price.totalXof === null) return;
@@ -493,14 +506,26 @@ export class DirectCheckoutPage {
     let mustRefresh = false;
     try {
       const result = await this.api.createDraft(shop, submission.payload, submission.key);
-      if (shop !== this.publicId()) return;
+      if (shop !== this.publicId() || sequence !== this.sequence) return;
       this.receipt.set(result);
       this.trackingToken.set(submission.payload.recoveryToken);
       this.amountAccepted.set(false);
       this.pendingDraft = null;
       this.cart.clear(shop);
+      if (pay && result.currency === 'XOF' && result.acceptedTotalXof === submission.payload.acceptedTotalXof) {
+        const url = await this.hosted.initiate(submission.payload.recoveryToken, result.orderNumber,
+          submission.payload.acceptedTotalXof, submission.payload.contact.email ?? '');
+        if (shop !== this.publicId() || sequence !== this.sequence) return;
+        this.checkoutUrl.set(url);
+        if (url) {
+          try {
+            sessionStorage.setItem('groupia.saspay.return', '/v/' + encodeURIComponent(shop) + '/commande#access=' + submission.payload.recoveryToken);
+            this.browser?.location.assign(url);
+          } catch { /* The same safe payment link and private tracking link remain visible. */ }
+        }
+      }
     } catch (error) {
-      if (shop !== this.publicId()) return;
+      if (shop !== this.publicId() || sequence !== this.sequence) return;
       if (error instanceof HttpErrorResponse && [400, 404, 409, 503].includes(error.status)) {
         // A definite rejection permits a new explicit acceptance with a new key.
         this.pendingDraft = null;
@@ -513,10 +538,17 @@ export class DirectCheckoutPage {
         this.submitError.set('Connexion interrompue. Réessayez sans modifier la commande : aucun doublon ne sera créé.');
       }
     } finally {
-      if (shop === this.publicId()) this.submitting.set(false);
+      if (shop === this.publicId() && sequence === this.sequence) this.submitting.set(false);
     }
     if (mustRefresh && shop === this.publicId()) await this.refresh();
   }
+
+  get hostedCheckout(): boolean {
+    return this.policy.hosted() && (this.fulfillment === 'PICKUP' ||
+      (this.locationMode() === 'CONFIRMED' && this.deliveryCoverage()?.status === 'INSIDE_ZONE'));
+  }
+
+  get emailRequired(): boolean { return this.hostedCheckout && this.policy.emailRequired(); }
 
   async refresh() {
     if (this.submitting()) return;

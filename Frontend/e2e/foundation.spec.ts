@@ -35,6 +35,7 @@ for (const width of [360, 768, 1024, 1440])
             new URL(url).pathname === '/api/platform/admin/access' ||
             new URL(url).pathname === '/api/organizations' ||
             /\/api\/organizations\/[^/]+\/analytics\/business$/.test(new URL(url).pathname) ||
+            /\/api\/organizations\/[^/]+\/commerce\/orders$/.test(new URL(url).pathname) ||
             /\/api\/organizations\/[^/]+\/(?:orders|grouping-campaigns|products)$/.test(
               new URL(url).pathname,
             ) ||

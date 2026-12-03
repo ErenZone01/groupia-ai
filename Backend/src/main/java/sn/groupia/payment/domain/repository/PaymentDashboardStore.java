@@ -30,6 +30,8 @@ public interface PaymentDashboardStore {
 
     Facts facts(List<UUID> requestIds);
 
+    List<UUID> orderRequestIds(UUID organizationId, Set<UUID> orderIds);
+
     record Row(UUID id, PaymentOperationalStatus status) {}
 
     record Page(List<Row> rows, long total, PaymentDashboardSummaryView summary) {}

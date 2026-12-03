@@ -11,8 +11,9 @@ Les trois références V4.6 ont été lues intégralement, ainsi que Backend/AGE
 Commits publiés :
 - `400e05ad` : socle graphique/navigation et administration globale sécurisée.
 - `229e6592e83e3c39886212c21b25c295f3a9c932` : accueil, précision des indicateurs, dépendance corrigée, préparation e-mail SasPay et fixture financière.
+- `6ed56bedef8a79911a4f46377ad276d0b433bbe7` : catalogue global, options et variantes, statistiques consolidées vente directe/groupage. CI complète verte.
 
-**Checkpoint du 2 décembre, après 18:50 UTC :** catalogue et statistiques consolidées validés par les suites ciblées, prêts à publier. Ne pas confondre ces modifications avec le dernier commit publié avant leur commit.
+**Checkpoint du 3 décembre :** commandes centralisées implémentées, 94 tests backend et 572 tests Angular réussis ; navigateur : 28/29 à la première passe, sélecteur du lien de retour corrigé, puis 8/8 pour la liste centrale, détail direct, retour, réponses tardives, clavier et zoom 200 % à 320px. Captures Angular clair/sombre inspectées.
 
 ## Matrice de couverture
 
@@ -24,7 +25,7 @@ Commits publiés :
 | Catalogue | Recherche/tri/pagination globaux, variantes incluses sans N+1, options/pastilles/combinaisons/exclusions, édition/désactivation versionnées | Validation navigateur en cours ; rapprochement visuel des fiches détaillées ; vérifier toutes les interactions et limites |
 | Vente directe | Parcours existants conservés, accès égal à celui des groupages | Présentation par produit, statuts distincts, publication multiple avec bilan/reprise, stock/prix versionnés |
 | Groupages | Parcours métier existants conservés | Refonte complète du wizard et de Suivi/Dossier, neuf états et opérations annexes |
-| Commandes | Anciennes routes et détails conservés | Projection serveur unifiée avec type+ID, recherche/filtres/pagination globaux ; nouvelle liste et retours aux filtres |
+| Commandes | Projection serveur unifiée type+ID, recherche/filtres/pagination globaux, indicateurs financiers canoniques distincts, liste Angular, retours aux filtres, détail direct en un clic ; anciennes routes conservées | Terminer validation navigateur du lot ; rapprocher les détails de la maquette et synchroniser l’accueil |
 | Finances | Garde-fous et API existants conservés | Refonte complète avec sources éligibles, devis, frais, net, historique, réserves et statuts incertains |
 | Public / panier / checkout | Parcours et protections existants conservés | Regroupement stable par productId, variantes/quantités, livraison/GPS/manuel, récapitulatif et capacité e-mail |
 | Retour / suivi / récupération | Parcours existants conservés | Vérification de la preuve serveur, polling borné, reprise et OTP selon V4.6 |
@@ -50,7 +51,7 @@ Audit append-only, limite atomique de lectures et réponses no-store. Aucun gran
 En production, MFA récente exigée ; le login actuel ne l’émet pas : l’administration production reste donc fermée.
 Les droits de console financière SasPay restent séparés du grant plateforme.
 
-### Catalogue (modifications locales)
+### Catalogue (publié dans 6ed56bed)
 
 Endpoint additif `GET /api/organizations/{organizationId}/products/search`, ancien endpoint conservé.
 Paramètres query, status, sort, page, size. Recherche littérale sur nom, description, SKU et valeurs JSON des variantes, y compris au-delà de la première page.
@@ -58,6 +59,14 @@ Tri RECENT / OLDEST / NAME / VARIANTS avec identifiant de départage. Statistiqu
 Snapshot REPEATABLE READ ; pagination des identifiants avant lecture groupée des variantes, sans pagination Hibernate d’une collection chargée par jointure.
 Permission VIEW_CATALOG exigée avant lecture. Contrat OpenAPI généré depuis le backend testé, puis client Angular régénéré.
 Aucune modification des identifiants, prix d’offres ou snapshots historiques.
+
+### Commandes centralisées
+
+Migration additive 067 : vues publiées par les propriétaires grouping et directsales. Endpoint privé `GET /api/organizations/{organizationId}/commerce/orders`, permission VIEW_ORDERS, no-store, transaction REPEATABLE READ. Union des deux activités, identité type+ID, recherche littérale référence/client/produit/SKU/campagne avant pagination, filtres commerciaux/remise/campagne/dates Dakar, tri stable et compteurs par activité.
+
+Contrat public intermodule `MerchantOrderPayments` : lecture groupée des obligations, tentatives et revues, réutilisant PaymentRisk et PaymentDashboardPolicy. Un règlement sans preuve canonique reste à vérifier. Transport distinct du paiement initial, dettes remplacées exclues sauf incident persistant ; aucune donnée de facturation abonnement exposée. Le détail groupage utilise désormais cette même lecture plutôt que de déduire « payé » du statut commercial.
+
+Angular : trois onglets, lignes compactes client/montant/statuts, miniatures chargées par lot, recherche globale temporisée, filtres dans l’URL et restauration après détail, invalidation des réponses dépassées et changement de boutique/session. Nouvelle URL additive de détail direct ; actions métier existantes et confirmations conservées. Les montants non représentables exactement par JavaScript sont refusés. Les états de paiement sont affichés mais ne constituent pas encore un filtre global ; les filtres commerciaux et de remise sont disponibles.
 
 ### Préparation e-mail technique SasPay
 
@@ -100,9 +109,13 @@ Photos, ajout unitaire de variantes existant, archivage et restauration conserv�
 | Verify local sur 229e6592 | **1 612 tests, 0 échec, 0 erreur** ; commande finale en échec de format car les nouveaux fichiers catalogue ont été écrits pendant son exécution |
 | Catalogue + OpenAPI + Modulith local | **56/56 réussis**, dont 39 tests catalogue ; `.v46-catalog-tests.log` |
 | Angular catalogue final | **57 fichiers / 567 tests réussis**, y compris invalidation et dernière page après mutation |
+| Angular commandes centralisées | **58 fichiers / 572 tests réussis**, dont confidentialité, montants, retour aux filtres et cohérence du détail financier |
+| Chromium commandes centralisées | 28/29 réussis puis **8/8 réussis** après correction d’un sélecteur de test ; transitions directes et annulations conservées, preuves visuelles dans docs/ux/evidence |
 | Lint catalogue | Réussi après correction no-control-regex |
 | Chromium complet sur checkpoint antérieur | **357 réussis / 46 échoués**, `.v46-full-e2e.log`, jamais présenté comme vert |
 | Chromium de reprise | 127/133 réussis ; 6 erreurs de sélecteur/attente/capture corrigées ; **59/59 réussis** à la relance `.v46-catalog-retest.log` |
+| Chromium complet sur 6ed56bed | **408/408 réussis**, `.v46-full-e2e-final.log`, avant le lot commandes centralisées |
+| Commandes centrales + commandes historiques + OpenAPI + Modulith | **94/94 réussis**, `.v46-central-backend-final.log` ; première tentative : 4 erreurs de fixture Mockito corrigées, puis 5/5 à la relance ; erreur d’import Java du détail corrigée avant cette validation finale |
 | Statistiques directes / consolidées | 26 tests réussis à la première passe ; 2 erreurs de fixture de remplacement de bean corrigées ; **2/2 réussis** à la relance, soit 28 scénarios validés ; Modulith et sécurité HTTP inclus |
 | Audit npm après cross-spawn 7.1.2 | 0 constat production ; 9 modérés complets ; aucun high/critical |
 | Migrations 001–022 / secrets | Contrôles locaux du premier checkpoint et CI sécurité réussis |
@@ -119,6 +132,7 @@ Ces tentatives ne constituent pas des validations complètes réussies.
 Run `46818928198` sur 400e05ad : sécurité réussie ; frontend échoué sur vulnérabilité critique cross-spawn ; backend échoué sur fixture.
 Correctifs publiés dans 229e6592.
 Run `46892702646` sur 229e6592 : **backend et sécurité réussis** ; audit npm, lint, unitaires et build frontend réussis ; frontend final en échec sur les attentes navigateur, corrigées localement depuis.
+Run `46997244630` sur **6ed56bedef8a79911a4f46377ad276d0b433bbe7** : **sécurité, backend et frontend tous réussis**, y compris verify, audit npm, lint, unitaires, build et suite Chromium complète. Vérification via API GitHub des trois jobs terminés. Le lot commandes centralisées écrit ensuite n'est pas encore couvert par ce run.
 Avis corrigé : [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
 Ne pas prétendre que toute la PR est verte avant vérification du prochain commit.
 
@@ -137,6 +151,7 @@ Ne pas prétendre que toute la PR est verte avant vérification du prochain comm
 
 Aucun paiement ou retrait réel, déploiement production, fusion automatique ou modification du .env.
 Aucun secret, adresse technique réelle ou grant administrateur ajouté.
+Le scan local Gitleaks a été refusé par la revue automatique : montage de tous les fichiers du dépôt dans une image externe considéré comme risque d’exposition. Aucun contournement. Ce scan local reste non validé ; CI sécurité verte sur 6ed56bed, nouveau lot à contrôler après publication.
 Les gates LIVE, réserves, preuves de paiement, arrondis et historiques financiers restent sous contrôle serveur.
 Le refus d’ouverture file:// du prototype par le navigateur intégré a été respecté : source intégrale et captures locales examinées, pas de contournement.
 
@@ -145,7 +160,7 @@ Le refus d’ouverture file:// du prototype par le navigateur intégré a été 
 1. Lire ce rapport, `git status` et les diff. Rester sur la branche et la PR indiquées.
 2. Les relances catalogue (59/59), Angular (567), lint et statistiques directes sont terminées. **Ne plus modifier les sources Angular pendant une suite navigateur**, car le reload/overlay invalide ses résultats.
 3. Captures des options, de la liste catalogue et de l’accueil réellement rendus dans Chromium inspectées ; preuves sélectionnées sous docs/ux/evidence.
-4. Publier le checkpoint dans #109, relancer E2E complets et contrôler la CI ; les écarts visuels et parcours globaux restent à poursuivre.
+4. Checkpoint catalogue/statistiques **6ed56bed** publié dans #109 ; CI entièrement verte et suite locale complète **408/408**. Lot commandes centrales validé localement : **94 backend, 572 Angular, 28/29 navigateur puis 8/8**, lint et build navigateur réussis. Journaux `.v46-central-*`. Publication du checkpoint en cours ; contrôler son SHA et la CI. Les sources Angular sont modifiables, aucune suite navigateur active. Le scan local Gitleaks a été refusé par la revue automatique pour risque d’exposition : ne pas relancer sans résolution de cette autorisation, ne pas déclarer ce contrôle local vert.
 5. Poursuivre sans arrêt les commandes unifiées, vente directe, groupages, finances, public/checkout et tous les autres lots. Ne pas conclure après le catalogue.
 6. Avant livraison : mvnw.cmd test + verify, Angular unit/lint/build, E2E complets, navigateurs, contrôle migrations/secrets et toutes les Actions sur le dernier SHA.
 7. Fournir le rapport final uniquement en distinguant réalisé, testé, écart et prérequis externe.

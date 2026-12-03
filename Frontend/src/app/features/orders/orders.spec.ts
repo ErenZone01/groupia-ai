@@ -191,6 +191,7 @@ describe('Détail historique de commande', () => {
     fixture.detectChanges();
     http.expectOne('/api/organizations/shop/orders/order').flush({
       id: 'order',
+      initialPaymentStatus: 'SETTLED',
       campaignId: 'campaign',
       customerContactSnapshot: { firstName: 'Awa', lastName: 'Diop', phoneE164: '+221771234567' },
       order: {
@@ -227,7 +228,7 @@ describe('Détail historique de commande', () => {
     fixture.detectChanges();
     http
       .expectOne('/api/organizations/shop/orders/order')
-      .flush({ order: { orderNumber: 'GRP-2', status: 'PENDING_PAYMENT' } });
+      .flush({ initialPaymentStatus: 'PENDING', order: { orderNumber: 'GRP-2', status: 'PENDING_PAYMENT' } });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('En attente de paiement');
     expect(fixture.nativeElement.textContent).not.toContain('Paiement confirmé');
@@ -241,5 +242,13 @@ describe('Détail historique de commande', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('introuvable');
     expect(fixture.nativeElement.textContent).toContain('Réessayer');
+  });
+  it('un état commercial confirmé ne masque pas un incident financier', () => {
+    const fixture = TestBed.createComponent(OrderDetailPage);
+    fixture.detectChanges();
+    http.expectOne('/api/organizations/shop/orders/order').flush({ initialPaymentStatus: 'REVIEW_REQUIRED', order: {orderNumber:'GRP-3',status:'CONFIRMED'} });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Paiement à vérifier');
+    expect(fixture.nativeElement.textContent).not.toContain('Paiement confirmé');
   });
 });

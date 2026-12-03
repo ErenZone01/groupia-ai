@@ -123,4 +123,17 @@ class PaymentDashboardPersistence implements PaymentDashboardStore {
                         .setParameter("ids", ids)
                         .getResultList());
     }
+
+    @Override
+    public List<UUID> orderRequestIds(UUID organizationId, Set<UUID> orderIds) {
+        if (orderIds.isEmpty()) return List.of();
+        return em.createQuery(
+                        "select r.id from PaymentRequest r where r.organizationId=:organizationId and r.targetId in :ids and r.targetType in :types",
+                        UUID.class)
+                .setParameter("organizationId", organizationId)
+                .setParameter("ids", orderIds)
+                .setParameter(
+                        "types", Set.of(PaymentTargetType.ORDER, PaymentTargetType.DIRECT_ORDER))
+                .getResultList();
+    }
 }

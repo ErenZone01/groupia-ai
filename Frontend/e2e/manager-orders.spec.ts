@@ -32,7 +32,7 @@ async function managerOrders(page: Page) {
     fail: false,
     empty: false,
   };
-  await page.route('**/api/organizations/*/orders**', async (route) => {
+  await page.route(/\/api\/organizations\/[^/]+\/(?:commerce\/)?orders(?:[/?]|$)/, async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
       path = url.pathname;
@@ -48,6 +48,8 @@ async function managerOrders(page: Page) {
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (state.fail) return reply({ detail: 'SQL private' }, 500);
     if (path.endsWith('/orders')) {
+      const central = path.includes('/commerce/');
+      const query = url.searchParams.get('query')?.toLowerCase() ?? '';
       const status = url.searchParams.get('status'),
         campaign = url.searchParams.get('campaignId'),
         index = Number(url.searchParams.get('page') ?? 0),
@@ -55,10 +57,16 @@ async function managerOrders(page: Page) {
       const filtered = state.empty
         ? []
         : records.filter(
-            (o) => (!status || o.status === status) && (!campaign || o.campaignId === campaign),
+            (o) => (!status || o.status === status) && (!campaign || o.campaignId === campaign) && o.orderNumber.toLowerCase().includes(query),
           );
       return reply({
-        items: filtered.slice(index * size, (index + 1) * size),
+        items: filtered.slice(index * size, (index + 1) * size).map(o => central ? {
+          ...o, type: 'GROUPING', customerName: 'Awa Diop', campaignTitle: 'Groupage de démonstration',
+          commercialStatus: o.status, amount: o.initialAmountDue, amountScope: 'INITIAL',
+          initialPaymentStatus: o.status === 'CONFIRMED' ? 'SETTLED' : o.status === 'PENDING_PAYMENT' ? 'PENDING' : 'TERMINAL_UNPAID',
+          itemCount: o.productCount,
+        } : o),
+        groupingCount: filtered.length, directCount: 0,
         page: index,
         size,
         totalElements: filtered.length,
@@ -71,6 +79,7 @@ async function managerOrders(page: Page) {
       id: order.id,
       campaignId: order.campaignId,
       organizationId: shopId,
+      initialPaymentStatus: order.status === 'CONFIRMED' ? 'SETTLED' : 'TERMINAL_UNPAID',
       productIdsByLineNumber: { '1': productId },
       customerContactSnapshot: {
         firstName: 'Awa',
@@ -113,14 +122,13 @@ for (const [width, theme] of [
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/app/orders');
     await expect(page.getByRole('heading', { name: 'Commandes', exact: true })).toBeVisible();
-    await expect(page.getByText('25 commande(s) au total')).toBeVisible();
-    await expect(page.locator(width >= 1024 ? '.desktop-orders g-product-thumbnail img' : '.mobile-orders g-product-thumbnail img').first()).toBeVisible();
+    await expect(page.getByText('25 commande(s)', {exact:true})).toBeVisible();
+    await expect(page.locator('.central-order g-product-thumbnail img').first()).toBeVisible();
     await noOverflow(page);
-    if (width >= 1024) await expect(page.getByRole('table')).toBeVisible();
-    else await expect(page.getByRole('table')).toBeHidden();
+    await expect(page.locator('.central-order')).toHaveCount(20);
     expect(state.calls).toHaveLength(1);
     expect(state.calls[0].page).toBe('0');
-    await expect(page.locator('g-orders-panel')).not.toContainText('Awa');
+    await expect(page.locator('.central-order').first()).toContainText('Awa Diop');
     await page.screenshot({
       path: 'artifacts/manager-orders-' + width + '-' + theme + '.png',
       fullPage: true,
@@ -147,35 +155,34 @@ for (const [width, theme] of [
 test('filtres serveur et retour conservent la page', async ({ page }) => {
   const state = await managerOrders(page);
   await page.goto('/app/orders');
-  await expect(page.getByText('25 commande(s) au total')).toBeVisible();
+  await expect(page.getByText('25 commande(s)', {exact:true})).toBeVisible();
   await page.getByRole('button', { name: 'Suivante' }).click();
   await expect(page.getByText('Page 2 sur 2')).toBeVisible();
   await page.getByRole('link', { name: 'Voir la commande GRP-000000000021', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'GRP-000000000021' })).toBeVisible();
   await page.getByRole('link', { name: 'Toutes les commandes' }).click();
   await expect(page.getByText('Page 2 sur 2')).toBeVisible();
-  await page.getByRole('button', { name: 'Payées', exact: true }).click();
-  await expect(page.getByText('5 commande(s) pour ce filtre')).toBeVisible();
+  await page.getByRole('combobox', { name: 'État commercial' }).selectOption('CONFIRMED');
+  await expect(page.getByText('5 commande(s)', {exact:true})).toBeVisible();
   expect(state.calls.at(-1)?.status).toBe('CONFIRMED');
   expect(state.calls.at(-1)?.page).toBe('0');
-  await expect(page.locator('g-order-list')).not.toContainText('En attente');
-  await expect(page.locator('g-order-list')).not.toContainText('Expirée');
-  await expect(page.locator('g-order-list')).not.toContainText('Annulée');
-  await expect(page.locator('g-order-list')).not.toContainText('Terminée');
+  await expect(page.locator('.order-results')).not.toContainText('En attente');
+  await expect(page.locator('.order-results')).not.toContainText('Expirée');
+  await expect(page.locator('.order-results')).not.toContainText('Annulée');
+  await expect(page.locator('.order-results')).not.toContainText('Terminée');
 });
-test('recherche annoncée locale et aucun chargement automatique des autres pages', async ({
+test('recherche globale serveur sans chargement automatique des autres pages', async ({
   page,
 }) => {
   const state = await managerOrders(page);
   await page.goto('/app/orders');
-  await expect(page.getByText('25 commande(s) au total')).toBeVisible();
+  await expect(page.getByText('25 commande(s)', {exact:true})).toBeVisible();
   await page
-    .getByRole('searchbox', { name: 'Numéro de commande sur cette page' })
+    .getByRole('searchbox', { name: 'Rechercher une commande' })
     .fill('000000000025');
-  await expect(page.getByRole('heading', { name: 'Aucun résultat sur cette page.' })).toBeVisible();
-  expect(state.calls).toHaveLength(1);
-  await page.getByRole('button', { name: 'Suivante' }).click();
   await expect(page.getByRole('link', { name: 'Voir la commande GRP-000000000025' })).toBeVisible();
+  expect(state.calls).toHaveLength(2);
+  expect(state.calls.every(call => call.page === '0')).toBe(true);
 });
 test('accueil charge trois commandes réelles sans détails ni comptages redondants', async ({
   page,
@@ -220,10 +227,10 @@ test('erreur réessayable et liste vide après filtre', async ({ page }) => {
   await expect(page.locator('body')).not.toContainText('SQL private');
   state.fail = false;
   await page.getByRole('button', { name: 'Réessayer', exact: true }).click();
-  await expect(page.getByText('25 commande(s) au total')).toBeVisible();
+  await expect(page.getByText('25 commande(s)', {exact:true})).toBeVisible();
   state.empty = true;
-  await page.getByRole('button', { name: 'Payées', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Aucune commande payée.' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'État commercial' }).selectOption('CONFIRMED');
+  await expect(page.getByRole('heading', { name: 'Aucune commande' })).toBeVisible();
 });
 
 test('détail commande : aperçu limité à quatre articles et sans actions inventées', async ({ page }) => {
@@ -239,7 +246,7 @@ test('détail commande : aperçu limité à quatre articles et sans actions inve
     productDescriptionSnapshot: 'Description complémentaire ' + (i + 1),
   }));
   await page.route('**/api/organizations/*/orders/*', route => route.fulfill({ json: {
-    id: ids[0], campaignId: groupId, organizationId: shopId,
+    id: ids[0], campaignId: groupId, organizationId: shopId, initialPaymentStatus: 'SETTLED',
     productIdsByLineNumber: { '1': productId },
     customerContactSnapshot: { firstName: 'Awa', lastName: 'Diop',
       phoneE164: '+221771234567', email: 'awa@example.test' },

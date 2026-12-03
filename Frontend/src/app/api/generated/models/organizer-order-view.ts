@@ -8,10 +8,12 @@ export interface OrganizerOrderView {
   customerContactSnapshot?: CustomerContact;
   customerId?: string;
   id?: string;
+  initialPaymentStatus?: 'PENDING' | 'SETTLED' | 'REVIEW_REQUIRED' | 'TERMINAL_UNPAID';
   order?: OrderReceipt;
   organizationId?: string;
   productIdsByLineNumber?: {
 [key: string]: string;
 };
+  shippingPaymentStatus?: 'PENDING' | 'SETTLED' | 'REVIEW_REQUIRED' | 'TERMINAL_UNPAID';
   version?: number;
 }

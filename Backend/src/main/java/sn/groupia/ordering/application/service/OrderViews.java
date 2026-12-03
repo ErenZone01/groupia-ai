@@ -40,7 +40,8 @@ final class OrderViews {
                 token);
     }
 
-    static OrganizerOrderView organizer(Order o) {
+    static OrganizerOrderView organizer(
+            Order o, sn.groupia.payment.api.MerchantOrderPayments.Indicator payments) {
         return new OrganizerOrderView(
                 o.getId(),
                 o.getOrganizationId(),
@@ -52,6 +53,8 @@ final class OrderViews {
                 o.getItems().stream()
                         .collect(
                                 Collectors.toMap(
-                                        i -> i.getLineNumber(), i -> i.getProductIdSnapshot())));
+                                        i -> i.getLineNumber(), i -> i.getProductIdSnapshot())),
+                payments.initial(),
+                payments.shipping());
     }
 }

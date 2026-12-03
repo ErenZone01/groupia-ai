@@ -39,4 +39,5 @@ export { LocalMediaControllerService } from './services/local-media-controller.s
 export { PublicGroupingControllerService } from './services/public-grouping-controller.service';
 export { PlatformAdminControllerService } from './services/platform-admin-controller.service';
 export { SupplierSummaryControllerService } from './services/supplier-summary-controller.service';
+export { CentralOrdersControllerService } from './services/central-orders-controller.service';
 export { BusinessAnalyticsControllerService } from './services/business-analytics-controller.service';

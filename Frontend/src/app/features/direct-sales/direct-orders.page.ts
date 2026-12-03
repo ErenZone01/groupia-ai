@@ -1,7 +1,9 @@
 import { CommercialCancellationPanel } from '../orders/commercial-cancellation-panel';
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { centralReturnQuery } from '../orders/central-order-labels';
 import { AuthService } from '../../core/auth/auth.service';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
 import { apiMessage } from '../../core/http/api-error';
@@ -26,6 +28,11 @@ type MerchantAction = 'cancel' | 'prepare' | 'ready' | HandoffAction;
   styleUrl: './direct-orders.page.scss',
 })
 export class DirectOrdersPage {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly routeParams = toSignal(this.route.paramMap, {initialValue: this.route.snapshot.paramMap});
+  readonly routeOrderId = computed(() => this.routeParams().get('orderId'));
+  readonly returnQuery = computed(() => centralReturnQuery(this.route.snapshot.queryParamMap));
   private readonly api = inject(DirectOrdersApi);
   private readonly auth = inject(AuthService);
   readonly context = inject(BoutiqueContextService);
@@ -128,16 +135,21 @@ export class DirectOrdersPage {
   private detailRequest = 0;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => { this.request++; this.clearDetail(); });
     effect(() => {
       const organizationId = this.context.selectedId();
       const generation = this.auth.generation();
+      const routeOrderId = this.routeOrderId();
       untracked(() => {
         const seq = ++this.request;
         this.clearDetail();
         this.data.set(null);
         this.error.set('');
         this.currentPage.set(0);
-        if (organizationId) {
+        if (organizationId && routeOrderId) {
+          this.loading.set(false);
+          void this.open({id: routeOrderId});
+        } else if (organizationId) {
           void this.load(organizationId, 0, seq, generation);
         } else {
           this.loading.set(false);
@@ -206,7 +218,7 @@ export class DirectOrdersPage {
     await this.load(id, this.currentPage(), seq, this.auth.generation());
   }
 
-  async open(order: DirectOrderSummary) {
+  async open(order: Pick<DirectOrderSummary, 'id'>) {
     const id = this.context.selectedId();
     if (!id || this.loading() || this.actionBusy()) return;
     this.clearDetail();
@@ -230,6 +242,7 @@ export class DirectOrdersPage {
 
   close() {
     this.clearDetail();
+    if (this.routeOrderId()) void this.router.navigate(['/app/orders'], {queryParams: this.returnQuery()});
   }
 
   async act(action: MerchantAction) {

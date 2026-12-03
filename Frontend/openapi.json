@@ -16672,6 +16672,166 @@
         } ]
       }
     },
+    "/api/organizations/{organizationId}/commerce/orders" : {
+      "get" : {
+        "tags" : [ "central-orders-controller" ],
+        "operationId" : "centralOrders",
+        "parameters" : [ {
+          "name" : "organizationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "query",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "fulfillment",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "campaignId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CentralOrderPage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Authentication failed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Organization membership or permission denied",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "BearerJWT" : [ ]
+        } ]
+      }
+    },
     "/api/organizations/{organizationId}/analytics/business" : {
       "get" : {
         "tags" : [ "business-analytics-controller" ],
@@ -18813,10 +18973,10 @@
           "inline" : {
             "type" : "boolean"
           },
-          "formData" : {
+          "attachment" : {
             "type" : "boolean"
           },
-          "attachment" : {
+          "formData" : {
             "type" : "boolean"
           }
         }
@@ -18929,11 +19089,41 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "accept" : {
+          "origin" : {
+            "type" : "string"
+          },
+          "accessControlAllowCredentials" : {
+            "type" : "boolean"
+          },
+          "accessControlAllowOrigin" : {
+            "type" : "string"
+          },
+          "accessControlExposeHeaders" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/MediaType"
+              "type" : "string"
             }
+          },
+          "accessControlAllowHeaders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accessControlAllowMethods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HttpMethod"
+            }
+          },
+          "accessControlRequestHeaders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accessControlRequestMethod" : {
+            "$ref" : "#/components/schemas/HttpMethod"
           },
           "acceptCharset" : {
             "type" : "array",
@@ -18947,80 +19137,31 @@
               "type" : "string"
             }
           },
-          "cacheControl" : {
-            "type" : "string"
-          },
-          "range" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HttpRange"
-            }
-          },
-          "origin" : {
-            "type" : "string"
-          },
-          "contentDisposition" : {
-            "$ref" : "#/components/schemas/ContentDisposition"
-          },
-          "accessControlExposeHeaders" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "accessControlAllowCredentials" : {
-            "type" : "boolean"
-          },
-          "accessControlRequestHeaders" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "accessControlRequestMethod" : {
-            "$ref" : "#/components/schemas/HttpMethod"
-          },
-          "accessControlAllowHeaders" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "accessControlAllowOrigin" : {
-            "type" : "string"
-          },
-          "accessControlAllowMethods" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HttpMethod"
-            }
-          },
-          "ifUnmodifiedSince" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "acceptLanguageAsLocales" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
           },
-          "accessControlMaxAge" : {
-            "type" : "integer",
-            "format" : "int64"
+          "accept" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MediaType"
+            }
+          },
+          "allow" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HttpMethod"
+            }
+          },
+          "etag" : {
+            "type" : "string"
           },
           "expires" : {
             "type" : "integer",
             "format" : "int64"
-          },
-          "upgrade" : {
-            "type" : "string"
-          },
-          "vary" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
           },
           "ifMatch" : {
             "type" : "array",
@@ -19031,18 +19172,26 @@
           "pragma" : {
             "type" : "string"
           },
-          "etag" : {
+          "upgrade" : {
             "type" : "string"
           },
-          "allow" : {
-            "uniqueItems" : true,
+          "vary" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/HttpMethod"
+              "type" : "string"
             }
           },
-          "contentLanguage" : {
+          "range" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HttpRange"
+            }
+          },
+          "cacheControl" : {
             "type" : "string"
+          },
+          "contentDisposition" : {
+            "$ref" : "#/components/schemas/ContentDisposition"
           },
           "acceptLanguage" : {
             "type" : "array",
@@ -19059,19 +19208,30 @@
               }
             }
           },
+          "basicAuth" : {
+            "type" : "string",
+            "writeOnly" : true
+          },
+          "bearerAuth" : {
+            "type" : "string",
+            "writeOnly" : true
+          },
           "acceptPatch" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/MediaType"
             }
           },
-          "bearerAuth" : {
-            "type" : "string",
-            "writeOnly" : true
+          "contentLanguage" : {
+            "type" : "string"
           },
-          "basicAuth" : {
-            "type" : "string",
-            "writeOnly" : true
+          "accessControlMaxAge" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ifUnmodifiedSince" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -19106,14 +19266,14 @@
           "concrete" : {
             "type" : "boolean"
           },
-          "subtypeSuffix" : {
-            "type" : "string"
+          "wildcardSubtype" : {
+            "type" : "boolean"
           },
           "wildcardType" : {
             "type" : "boolean"
           },
-          "wildcardSubtype" : {
-            "type" : "boolean"
+          "subtypeSuffix" : {
+            "type" : "string"
           }
         }
       },
@@ -22765,6 +22925,14 @@
               "type" : "string",
               "format" : "uuid"
             }
+          },
+          "initialPaymentStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SETTLED", "REVIEW_REQUIRED", "TERMINAL_UNPAID" ]
+          },
+          "shippingPaymentStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SETTLED", "REVIEW_REQUIRED", "TERMINAL_UNPAID" ]
           }
         }
       },
@@ -23325,6 +23493,117 @@
           },
           "fulfillmentAllowed" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "CentralOrderItem" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "campaignId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "campaignTitle" : {
+            "type" : "string"
+          },
+          "customerName" : {
+            "type" : "string"
+          },
+          "customerPhone" : {
+            "type" : "string"
+          },
+          "commercialStatus" : {
+            "type" : "string"
+          },
+          "fulfillmentStatus" : {
+            "type" : "string"
+          },
+          "fulfillmentMethod" : {
+            "type" : "string"
+          },
+          "initialPaymentStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SETTLED", "REVIEW_REQUIRED", "TERMINAL_UNPAID" ]
+          },
+          "shippingPaymentStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SETTLED", "REVIEW_REQUIRED", "TERMINAL_UNPAID" ]
+          },
+          "goodsSubtotal" : {
+            "type" : "number"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "amountScope" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "placedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "itemCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "previewProductIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }
+      },
+      "CentralOrderPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CentralOrderItem"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "groupingCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "directCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },

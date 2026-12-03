@@ -22,6 +22,8 @@ export type { CancelCampaign } from './models/cancel-campaign';
 export type { CaseView } from './models/case-view';
 export type { CatalogSearchPage } from './models/catalog-search-page';
 export type { CatalogVariantView } from './models/catalog-variant-view';
+export type { CentralOrderItem } from './models/central-order-item';
+export type { CentralOrderPage } from './models/central-order-page';
 export type { CheckoutCommand } from './models/checkout-command';
 export type { Checkpoint } from './models/checkpoint';
 export type { CollectionOverview } from './models/collection-overview';

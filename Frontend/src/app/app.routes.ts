@@ -155,6 +155,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/direct-sales/direct-sales.page').then((m) => m.DirectSalesPage),
       },
       {
+        path: 'vente-directe/commandes/:orderId',
+        title: 'Commande directe · Groupia',
+        loadComponent: () => import('./features/direct-sales/direct-orders.page').then((m) => m.DirectOrdersPage),
+      },
+      {
         path: 'vente-directe/commandes',
         title: 'Commandes directes · Groupia',
         loadComponent: () =>

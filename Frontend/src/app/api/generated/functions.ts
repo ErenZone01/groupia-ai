@@ -337,5 +337,7 @@ export type { PlatformAdminAccess$Params as PlatformAdminAccess$Params } from '.
 export { platformAdminAccess as platformAdminAccess } from './fn/platform-admin-controller/platform-admin-access';
 export type { SupplierSummary$Params as SupplierSummary$Params } from './fn/supplier-summary-controller/supplier-summary';
 export { supplierSummary as supplierSummary } from './fn/supplier-summary-controller/supplier-summary';
+export type { CentralOrders$Params as CentralOrders$Params } from './fn/central-orders-controller/central-orders';
+export { centralOrders as centralOrders } from './fn/central-orders-controller/central-orders';
 export type { BusinessAnalytics$Params as BusinessAnalytics$Params } from './fn/business-analytics-controller/business-analytics';
 export { businessAnalytics as businessAnalytics } from './fn/business-analytics-controller/business-analytics';

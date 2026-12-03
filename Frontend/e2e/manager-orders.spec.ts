@@ -193,7 +193,7 @@ test('accueil charge trois commandes réelles sans détails ni comptages redonda
   expect(state.calls).toHaveLength(1);
   expect(state.calls.every((c) => c.path.endsWith('/orders') && c.page === '0')).toBe(true);
   await expect(
-    page.getByText('Les trois dernières commandes · montant initial à régler, frais inclus'),
+    page.getByText('Les trois dernières commandes · vente directe et groupages.'),
   ).toBeVisible();
 });
 

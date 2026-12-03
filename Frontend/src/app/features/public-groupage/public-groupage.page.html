@@ -86,7 +86,7 @@
         <div class="products-topline">
           <div><h2 id="products-heading">Nos produits</h2>
             <p>Découvrez les articles proposés dans ce groupage.</p></div>
-          <span class="products-count">{{ visibleOffers().length }} produit{{ visibleOffers().length === 1 ? '' : 's' }}</span>
+          <span class="products-count">{{ products().length }} produit{{ products().length === 1 ? '' : 's' }}</span>
         </div>
 
         <label class="product-search">
@@ -98,8 +98,12 @@
         </label>
 
         <div class="products" aria-label="Produits du groupage">
-          @for (offer of visibleOffers(); track offer.offerId ?? offer.productVariantId) {
+          @for (product of products(); track product.id) {
+            @let offer = product.offers[0];
             <g-public-offer-card [group]="group" [offer]="offer"
+              [productLink]="['/public/groupages', group.publicIdentifier || selection.publicIdentifier(), 'produits', product.id]"
+              [optionCount]="product.offers.length"
+              [minimum]="product.minimum" [productAvailable]="product.available"
               [selectedQuantity]="selectedQuantity(offer.offerId)"
               (added)="increase(group, offer)" />
           } @empty {

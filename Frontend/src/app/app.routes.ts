@@ -50,6 +50,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/direct-sales/direct-cart.page').then((m) => m.DirectCartPage),
   },
   {
+    path: 'v/:publicIdentifier/produits/:productId', data: { mode: 'DIRECT' },
+    title: 'Produit · Vente directe · Groupia',
+    loadComponent: () => import('./features/public-products/public-product.page').then(m => m.PublicProductPage),
+  },
+  {
+    path: 'public/groupages/:publicIdentifier/produits/:productId', data: { mode: 'GROUPING' },
+    title: 'Produit · Groupage · Groupia',
+    loadComponent: () => import('./features/public-products/public-product.page').then(m => m.PublicProductPage),
+  },
+  {
     path: 'v/:publicIdentifier/recuperation',
     title: 'Retrouver mes commandes directes · Groupia',
     loadComponent: () =>

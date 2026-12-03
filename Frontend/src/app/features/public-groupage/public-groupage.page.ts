@@ -20,6 +20,7 @@ import { PublicSelectionService } from './public-selection.service';
 import { PublicOfferCard } from './public-offer-card';
 import { PublicSelectionPanel } from './public-selection-panel';
 import { publicShippingMessage, publicTransportLabel } from './public-order-info';
+import { productGroups } from '../public-products/product-groups';
 
 @Component({
   selector: 'g-public-groupage-page',
@@ -59,6 +60,10 @@ export class PublicGroupagePage {
   });
 
   private request = 0;
+  readonly products = computed(() => productGroups(this.data()?.offers ?? [], o => o.productId, o => o.offerId)
+    .filter(p => p.offers.some(o => this.visibleOffers().includes(o)))
+    .map(p => ({ ...p, minimum: Math.min(...p.offers.map(o => o.unitPrice ?? 0)),
+      available: p.offers.some(o => this.canAdd(this.data()!, o)) })));
 
   constructor() {
     const sub = this.route.paramMap.subscribe(() => {

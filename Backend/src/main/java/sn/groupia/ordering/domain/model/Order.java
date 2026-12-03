@@ -9,7 +9,6 @@ import org.hibernate.type.SqlTypes;
 import sn.groupia.grouping.api.dto.CheckoutQuote;
 import sn.groupia.ordering.api.dto.CustomerContact;
 import sn.groupia.shared.api.ApiException;
-import sn.groupia.shipping.api.ShippingCollectionMode;
 import sn.groupia.shipping.api.dto.ShippingTerms;
 
 @Entity(name = "CustomerOrder")
@@ -139,41 +138,14 @@ public class Order {
         for (var offer : q.offers()) {
             order.items.add(OrderItem.snapshot(order, line++, offer));
         }
-        order.goodsSubtotal =
-                order.items.stream()
-                        .map(OrderItem::getLineTotal)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-        order.platformFeeAmount = p.fee();
+        var amounts = CheckoutAmounts.calculate(q, p.fee(), p.estimate());
+        order.goodsSubtotal = amounts.goods();
+        order.platformFeeAmount = amounts.fee();
         order.platformFeeRuleSnapshot = Map.copyOf(p.feeRule());
         order.shippingTermsSnapshot = q.shippingTerms();
         order.estimatedShippingAmount = p.estimate();
-        order.initialShippingChargeAmount =
-                q.shippingTerms().shippingCollectionMode()
-                                == ShippingCollectionMode.ESTIMATED_AT_CHECKOUT
-                        ? Objects.requireNonNull(p.estimate())
-                        : BigDecimal.ZERO;
-        order.initialAmountDue =
-                order.goodsSubtotal.add(p.fee()).add(order.initialShippingChargeAmount);
-        for (var amount :
-                List.of(
-                        order.goodsSubtotal,
-                        p.fee(),
-                        order.initialShippingChargeAmount,
-                        order.initialAmountDue)) {
-            if (amount.signum() < 0
-                    || amount.stripTrailingZeros().scale() > 0
-                    || amount.compareTo(new BigDecimal("1000000000000000000")) >= 0) {
-                throw new ApiException(
-                        400,
-                        "ORDER_AMOUNT_OUT_OF_RANGE",
-                        "Le montant dépasse les limites de commande.");
-            }
-        }
-        if (p.estimate() != null
-                && (p.estimate().signum() < 0
-                        || p.estimate().compareTo(new BigDecimal("1000000000000000000")) >= 0)) {
-            throw new ApiException(400, "ORDER_AMOUNT_OUT_OF_RANGE", "Estimation hors limite.");
-        }
+        order.initialShippingChargeAmount = amounts.initialShipping();
+        order.initialAmountDue = amounts.total();
         order.checkoutIdempotencyKey = p.key();
         order.checkoutRequestFingerprint = p.fingerprint();
         order.trackingTokenHash = p.tokenHash();

@@ -5,7 +5,7 @@ async function dashboard(page: Page, mode: 'populated' | 'empty' | 'error' = 'po
   await session(page);
   await mockApi(page);
   const calls: string[] = [];
-  await page.route('**/api/organizations/*/orders?*', (route) => {
+  await page.route('**/api/organizations/*/commerce/orders?*', (route) => {
     const query = new URL(route.request().url()).searchParams;
     calls.push(query.toString());
     if (mode === 'error')
@@ -21,6 +21,7 @@ async function dashboard(page: Page, mode: 'populated' | 'empty' | 'error' = 'po
                   id: '10000000-0000-4000-8000-000000000001',
                   orderNumber: 'GRP-000000000025',
                   initialAmountDue: 18500,
+                  amount: 18500, amountScope: 'TOTAL', type: 'DIRECT', initialPaymentStatus: 'SETTLED',
                   currency: 'XOF',
                   status: 'CONFIRMED',
                   placedAt: '2026-10-20T10:30:00Z',
@@ -29,6 +30,7 @@ async function dashboard(page: Page, mode: 'populated' | 'empty' | 'error' = 'po
                   id: '10000000-0000-4000-8000-000000000002',
                   orderNumber: 'GRP-000000000024',
                   initialAmountDue: 45000,
+                  amount: 45000, amountScope: 'INITIAL', type: 'GROUPING', initialPaymentStatus: 'PENDING',
                   currency: 'XOF',
                   status: 'PENDING_PAYMENT',
                   placedAt: '2026-10-20T09:15:00Z',
@@ -37,6 +39,7 @@ async function dashboard(page: Page, mode: 'populated' | 'empty' | 'error' = 'po
                   id: '10000000-0000-4000-8000-000000000003',
                   orderNumber: 'GRP-000000000023',
                   initialAmountDue: 12500,
+                  amount: 12500, amountScope: 'INITIAL', type: 'GROUPING', initialPaymentStatus: 'TERMINAL_UNPAID',
                   currency: 'XOF',
                   status: 'EXPIRED',
                   placedAt: '2026-10-19T16:00:00Z',
@@ -114,15 +117,15 @@ test('état vide réel et erreur ne sont pas confondus avec des statistiques inv
   await page.goto('/app/accueil');
   await expect(page.locator('g-recent-orders li')).toHaveCount(0);
   await expect(
-    page.getByRole('heading', { name: 'Aucune commande de groupage pour le moment.' }),
+    page.getByRole('heading', { name: 'Aucune commande pour le moment.' }),
   ).toBeVisible();
-  await page.route('**/api/organizations/*/orders?*', (route) =>
+  await page.route('**/api/organizations/*/commerce/orders?*', (route) =>
     route.fulfill({ status: 503, json: { code: 'SERVICE_UNAVAILABLE' } }),
   );
   await page.getByRole('button', { name: 'Actualiser les commandes' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.locator('g-recent-orders li')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Aucune commande de groupage pour le moment.' })).toHaveCount(
+  await expect(page.getByRole('heading', { name: 'Aucune commande pour le moment.' })).toHaveCount(
     0,
   );
   await expect(

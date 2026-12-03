@@ -53,7 +53,7 @@ for (const view of ['accueil', 'statistiques'])
                   },
             );
           });
-          await page.route('**/organizations/*/orders?*', (route) => {
+          await page.route('**/organizations/*/commerce/orders?*', (route) => {
             if (state === 'loading')
               return new Promise<void>(() => {
                 /* Capture the loading skeleton. */
@@ -71,6 +71,7 @@ for (const view of ['accueil', 'statistiques'])
                           id: '10000000-0000-4000-8000-000000000001',
                           orderNumber: 'GRP-000000000025',
                           initialAmountDue: 18500,
+                          amount: 18500, type: 'DIRECT', amountScope: 'TOTAL', initialPaymentStatus: 'SETTLED',
                           currency: 'XOF',
                           status: 'CONFIRMED',
                           placedAt: '2026-12-21T08:00:00Z',
@@ -79,6 +80,7 @@ for (const view of ['accueil', 'statistiques'])
                           id: '10000000-0000-4000-8000-000000000002',
                           orderNumber: 'GRP-000000000024',
                           initialAmountDue: 45000,
+                          amount: 45000, type: 'GROUPING', amountScope: 'INITIAL', initialPaymentStatus: 'PENDING',
                           currency: 'XOF',
                           status: 'PENDING_PAYMENT',
                           placedAt: '2026-12-20T11:00:00Z',

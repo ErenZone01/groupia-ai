@@ -126,6 +126,7 @@ export async function mockApi(
         items: [],
         reservedCount: 0,
       });
+    if (path === '/api/public/checkout/payment-policy') return reply({ provider: 'SASPAY', available: false, customerEmailRequired: true });
     if (path === '/api/auth/refresh') {
       expect(req.headers()['authorization']).toBeUndefined();
       const cookies = await page.context().cookies();

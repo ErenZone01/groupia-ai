@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
-import type { PaymentFeeQuoteView, PaymentAttemptRecoveryView } from '../../api/generated/models';
+import type { Offer, PaymentFeeQuoteView, PaymentAttemptRecoveryView } from '../../api/generated/models';
 
 export type DirectDeliveryMode = 'ALL' | 'SELECTED' | 'DISABLED';
 
@@ -46,7 +46,7 @@ export interface DirectDeliveryCoverage {
   boundarySource: string;
 }
 
-export interface DirectOffer {
+export interface DirectOffer extends Pick<Offer, 'productId'> {
   stockAvailable?: number | null;
   stockVersion?: number;
   id: string;

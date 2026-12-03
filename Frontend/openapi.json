@@ -2520,6 +2520,84 @@
         "security" : [ ]
       }
     },
+    "/api/public/groupings/{publicIdentifier}/checkout-preview" : {
+      "post" : {
+        "tags" : [ "ordering-controller" ],
+        "operationId" : "previewGroupingCheckout",
+        "parameters" : [ {
+          "name" : "publicIdentifier",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CheckoutCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CheckoutPreview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
     "/api/public/direct-stores/{publicIdentifier}/shipping-quote" : {
       "post" : {
         "tags" : [ "direct-shipping-fees-controller" ],
@@ -12467,6 +12545,74 @@
         "security" : [ ]
       }
     },
+    "/api/public/checkout/payment-policy" : {
+      "get" : {
+        "tags" : [ "public-checkout-policy-controller" ],
+        "operationId" : "publicCheckoutPaymentPolicy",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ORDER", "SUBSCRIPTION_INVOICE", "DIRECT_ORDER" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicCheckoutPolicyView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
     "/api/platform/saspay/incidents" : {
       "get" : {
         "tags" : [ "saspay-incident-console-controller" ],
@@ -17878,6 +18024,10 @@
           "stockVersion" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -18237,6 +18387,36 @@
           },
           "replayed" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "CheckoutPreview" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "goodsSubtotal" : {
+            "type" : "number"
+          },
+          "platformFeeAmount" : {
+            "type" : "number"
+          },
+          "estimatedShippingAmount" : {
+            "type" : "number"
+          },
+          "initialShippingChargeAmount" : {
+            "type" : "number"
+          },
+          "initialAmountDue" : {
+            "type" : "number"
+          },
+          "shippingLater" : {
+            "type" : "boolean"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -18970,13 +19150,13 @@
           "charset" : {
             "type" : "string"
           },
-          "inline" : {
-            "type" : "boolean"
-          },
           "attachment" : {
             "type" : "boolean"
           },
           "formData" : {
+            "type" : "boolean"
+          },
+          "inline" : {
             "type" : "boolean"
           }
         }
@@ -18984,23 +19164,6 @@
       "HttpHeaders" : {
         "type" : "object",
         "properties" : {
-          "connection" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "ifModifiedSince" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "contentType" : {
-            "$ref" : "#/components/schemas/MediaType"
-          },
-          "contentLength" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "empty" : {
             "type" : "boolean"
           },
@@ -19011,9 +19174,6 @@
           "host" : {
             "type" : "object",
             "properties" : {
-              "hostString" : {
-                "type" : "string"
-              },
               "address" : {
                 "type" : "object",
                 "properties" : {
@@ -19071,6 +19231,9 @@
               },
               "hostName" : {
                 "type" : "string"
+              },
+              "hostString" : {
+                "type" : "string"
               }
             }
           },
@@ -19089,14 +19252,42 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "origin" : {
-            "type" : "string"
+          "contentLength" : {
+            "type" : "integer",
+            "format" : "int64"
           },
-          "accessControlAllowCredentials" : {
-            "type" : "boolean"
+          "range" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HttpRange"
+            }
           },
-          "accessControlAllowOrigin" : {
-            "type" : "string"
+          "accept" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MediaType"
+            }
+          },
+          "acceptLanguageAsLocales" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ifNoneMatch" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "acceptCharset" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accessControlRequestMethod" : {
+            "$ref" : "#/components/schemas/HttpMethod"
           },
           "accessControlExposeHeaders" : {
             "type" : "array",
@@ -19116,82 +19307,39 @@
               "$ref" : "#/components/schemas/HttpMethod"
             }
           },
+          "accessControlAllowCredentials" : {
+            "type" : "boolean"
+          },
           "accessControlRequestHeaders" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
           },
-          "accessControlRequestMethod" : {
-            "$ref" : "#/components/schemas/HttpMethod"
+          "accessControlAllowOrigin" : {
+            "type" : "string"
           },
-          "acceptCharset" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
+          "cacheControl" : {
+            "type" : "string"
           },
-          "ifNoneMatch" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
+          "origin" : {
+            "type" : "string"
           },
-          "acceptLanguageAsLocales" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
+          "contentDisposition" : {
+            "$ref" : "#/components/schemas/ContentDisposition"
           },
-          "accept" : {
+          "contentLanguage" : {
+            "type" : "string"
+          },
+          "acceptPatch" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/MediaType"
             }
           },
-          "allow" : {
-            "uniqueItems" : true,
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HttpMethod"
-            }
-          },
-          "etag" : {
-            "type" : "string"
-          },
-          "expires" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "ifMatch" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "pragma" : {
-            "type" : "string"
-          },
-          "upgrade" : {
-            "type" : "string"
-          },
-          "vary" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "range" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HttpRange"
-            }
-          },
-          "cacheControl" : {
-            "type" : "string"
-          },
-          "contentDisposition" : {
-            "$ref" : "#/components/schemas/ContentDisposition"
+          "bearerAuth" : {
+            "type" : "string",
+            "writeOnly" : true
           },
           "acceptLanguage" : {
             "type" : "array",
@@ -19212,26 +19360,58 @@
             "type" : "string",
             "writeOnly" : true
           },
-          "bearerAuth" : {
-            "type" : "string",
-            "writeOnly" : true
-          },
-          "acceptPatch" : {
+          "connection" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/MediaType"
+              "type" : "string"
             }
           },
-          "contentLanguage" : {
-            "type" : "string"
+          "ifUnmodifiedSince" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "accessControlMaxAge" : {
             "type" : "integer",
             "format" : "int64"
           },
-          "ifUnmodifiedSince" : {
+          "vary" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "etag" : {
+            "type" : "string"
+          },
+          "expires" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "ifMatch" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pragma" : {
+            "type" : "string"
+          },
+          "allow" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HttpMethod"
+            }
+          },
+          "upgrade" : {
+            "type" : "string"
+          },
+          "ifModifiedSince" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contentType" : {
+            "$ref" : "#/components/schemas/MediaType"
           }
         }
       },
@@ -19266,10 +19446,10 @@
           "concrete" : {
             "type" : "boolean"
           },
-          "wildcardSubtype" : {
+          "wildcardType" : {
             "type" : "boolean"
           },
-          "wildcardType" : {
+          "wildcardSubtype" : {
             "type" : "boolean"
           },
           "subtypeSuffix" : {
@@ -21469,6 +21649,10 @@
             "items" : {
               "$ref" : "#/components/schemas/PublicProductImageView"
             }
+          },
+          "productId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -21653,6 +21837,20 @@
         "properties" : {
           "token" : {
             "type" : "string"
+          }
+        }
+      },
+      "PublicCheckoutPolicyView" : {
+        "type" : "object",
+        "properties" : {
+          "provider" : {
+            "type" : "string"
+          },
+          "available" : {
+            "type" : "boolean"
+          },
+          "customerEmailRequired" : {
+            "type" : "boolean"
           }
         }
       },

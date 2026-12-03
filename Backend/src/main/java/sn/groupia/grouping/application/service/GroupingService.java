@@ -388,7 +388,8 @@ public class GroupingService
                                             offer.getVersion(),
                                             offer.getPriceRevision(),
                                             snapshot.variant(),
-                                            publicImages);
+                                            publicImages,
+                                            snapshot.productId());
                                 })
                         .toList();
         return new PublicGroupingView(

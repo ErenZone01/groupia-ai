@@ -9,6 +9,7 @@ export interface Offer {
   id?: string;
   imageUrl?: string;
   priceXof?: number;
+  productId?: string;
   productName?: string;
   published?: boolean;
   saleUnit?: string;

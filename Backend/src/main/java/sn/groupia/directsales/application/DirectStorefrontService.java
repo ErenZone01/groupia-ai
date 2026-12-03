@@ -58,7 +58,8 @@ public class DirectStorefrontService implements DirectSalesAvailability {
             boolean usable,
             String imageUrl,
             Long stockAvailable,
-            long stockVersion) {}
+            long stockVersion,
+            UUID productId) {}
 
     public record Storefront(
             UUID publicIdentifier, String displayName, String currency, List<Offer> offers) {}
@@ -310,7 +311,8 @@ public class DirectStorefrontService implements DirectSalesAvailability {
                             variant != null && variant.usable(),
                             image,
                             row.stockAvailable(),
-                            row.stockVersion()));
+                            row.stockVersion(),
+                            snapshot == null ? null : snapshot.productId()));
         }
         return new Storefront(store.publicIdentifier(), store.name(), "XOF", List.copyOf(views));
     }

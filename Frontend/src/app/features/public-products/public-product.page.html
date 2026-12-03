@@ -1,0 +1,63 @@
+<g-public-shell [wide]="true">
+  <nav aria-label="Navigation du produit">
+    <a [routerLink]="catalogueLink()">← Retour aux produits</a>
+    <a [routerLink]="cartLink()">Mon panier ({{ count() }})</a>
+  </nav>
+  @if (loading()) { <p role="status">Chargement du produit…</p> }
+  @else if (error()) { <p role="alert">{{ error() }}</p> }
+  @else if (product(); as product) {
+    <article class="product-layout">
+      <section aria-label="Photos du produit">
+        <div class="main-photo">
+          @if (images().length) { <img [src]="images()[imageIndex()] || images()[0]" [alt]="product.name" /> }
+          @else { <g-icon name="box" /><span>Photo à venir</span> }
+        </div>
+        @if (images().length > 1) {
+          <div class="thumbnails">
+            @for (url of images(); track $index) {
+              <button type="button" [attr.aria-label]="'Afficher la photo ' + ($index + 1)"
+                [attr.aria-pressed]="imageIndex() === $index" (click)="imageIndex.set($index)">
+                <img [src]="url" alt="" />
+              </button>
+            }
+          </div>
+        }
+      </section>
+      <section class="details">
+        <p class="eyebrow">{{ direct ? 'Vente directe' : 'Précommande · Groupage' }}</p>
+        <h1>{{ product.name }}</h1>
+        <p class="price">@if (!selected() && options().length > 1) { À partir de }
+          {{ money(selected()?.amount ?? minimum(), product.currency) }}</p>
+        @if (product.description) { <p>{{ product.description }}</p> }
+        @for (key of keys(); track key) {
+          <fieldset><legend>{{ key }}</legend><div class="choices">
+            @for (value of values(key); track value) {
+              <button type="button" [disabled]="!enabled(key, value)" [attr.aria-pressed]="choices()[key] === value"
+                (click)="choose(key, value)">{{ value || 'Standard' }}</button>
+            }
+          </div></fieldset>
+        }
+        @if (matches().length > 1) {
+          <fieldset><legend>Choisir une offre</legend><div class="choices">
+            @for (option of matches(); track option.id) {
+              <button type="button" [disabled]="remaining(option) === 0" [attr.aria-pressed]="offerChoice() === option.id"
+                (click)="chooseOffer(option.id)">{{ option.label || 'Offre ' + ($index + 1) }} · {{ money(option.amount, option.currency) }}</button>
+            }
+          </div></fieldset>
+        }
+        <p role="status">{{ selected() ? (available() ? 'Disponible' : 'Quantité disponible déjà sélectionnée ou offre épuisée') : 'Choisissez vos options pour continuer.' }}</p>
+        <div class="purchase">
+          <div class="quantity" role="group" aria-label="Quantité">
+            <button type="button" aria-label="Diminuer la quantité" [disabled]="quantity() <= 1" (click)="adjustQuantity(-1)">−</button>
+            <output aria-live="polite">{{ quantity() }}</output>
+            <button type="button" aria-label="Augmenter la quantité" [disabled]="quantity() >= available()" (click)="adjustQuantity(1)">+</button>
+          </div>
+          <button gButton type="button" [disabled]="!canAdd()" (click)="add()">Ajouter au panier
+            @if (total() !== null) { · {{ money(total() ?? undefined, product.currency) }} }</button>
+        </div>
+        @if (notice()) { <p role="status">{{ notice() }} <a [routerLink]="cartLink()">Voir mon panier</a></p> }
+        <p class="shipping"><g-icon name="info" /> {{ shipping() }}</p>
+      </section>
+    </article>
+  }
+</g-public-shell>

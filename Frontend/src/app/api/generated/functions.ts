@@ -145,6 +145,8 @@ export type { QuoteOrderPayment$Params as QuoteOrderPayment$Params } from './fn/
 export { quoteOrderPayment as quoteOrderPayment } from './fn/ordering-controller/quote-order-payment';
 export type { Checkout$Params as Checkout$Params } from './fn/ordering-controller/checkout';
 export { checkout as checkout } from './fn/ordering-controller/checkout';
+export type { PreviewGroupingCheckout$Params as PreviewGroupingCheckout$Params } from './fn/ordering-controller/preview-grouping-checkout';
+export { previewGroupingCheckout as previewGroupingCheckout } from './fn/ordering-controller/preview-grouping-checkout';
 export type { Track$Params as Track$Params } from './fn/ordering-controller/track';
 export { track as track } from './fn/ordering-controller/track';
 export type { List4$Params as List4$Params } from './fn/ordering-controller/list-4';
@@ -323,6 +325,8 @@ export type { LocalProductImage$Params as LocalProductImage$Params } from './fn/
 export { localProductImage as localProductImage } from './fn/local-media-controller/local-product-image';
 export type { Get2$Params as Get2$Params } from './fn/public-grouping-controller/get-2';
 export { get2 as get2 } from './fn/public-grouping-controller/get-2';
+export type { PublicCheckoutPaymentPolicy$Params as PublicCheckoutPaymentPolicy$Params } from './fn/public-checkout-policy-controller/public-checkout-payment-policy';
+export { publicCheckoutPaymentPolicy as publicCheckoutPaymentPolicy } from './fn/public-checkout-policy-controller/public-checkout-payment-policy';
 export type { PlatformSubscriptions$Params as PlatformSubscriptions$Params } from './fn/platform-admin-controller/platform-subscriptions';
 export { platformSubscriptions as platformSubscriptions } from './fn/platform-admin-controller/platform-subscriptions';
 export type { PlatformSubscriptionAnalytics$Params as PlatformSubscriptionAnalytics$Params } from './fn/platform-admin-controller/platform-subscription-analytics';

@@ -12,6 +12,7 @@ Commits publiés :
 - `400e05ad` : socle graphique/navigation et administration globale sécurisée.
 - `229e6592e83e3c39886212c21b25c295f3a9c932` : accueil, précision des indicateurs, dépendance corrigée, préparation e-mail SasPay et fixture financière.
 - `6ed56bedef8a79911a4f46377ad276d0b433bbe7` : catalogue global, options et variantes, statistiques consolidées vente directe/groupage. CI complète verte.
+- `6ce071804727ebc79ea2f6fb3efb81630c3c8589` : commandes centralisées et indicateurs financiers vérifiés ; publié dans #109. CI run `47041261464` : sécurité, backend et frontend tous réussis (vérification API des trois jobs terminés).
 
 **Checkpoint du 3 décembre :** commandes centralisées implémentées, 94 tests backend et 572 tests Angular réussis ; navigateur : 28/29 à la première passe, sélecteur du lien de retour corrigé, puis 8/8 pour la liste centrale, détail direct, retour, réponses tardives, clavier et zoom 200 % à 320px. Captures Angular clair/sombre inspectées.
 
@@ -20,14 +21,14 @@ Commits publiés :
 | Lot | Implémentation actuelle | Travail obligatoire restant |
 | --- | --- | --- |
 | Socle et navigation | Graphite/Terracotta, deux thèmes, navigation mobile Accueil / Commandes / Ventes / Finances / Menu, hub Ventes, création rapide directe | Harmoniser toutes les pages et vérifier les navigateurs secondaires |
-| Accueil | Activité serveur 3/6/12 mois, ventes d’articles et commandes confirmées, deux modes de vente, priorités et démarrage | Dernières commandes unifiées ; priorités exhaustives : l’aperçu actuel annonce explicitement ses 20 groupages |
+| Accueil | Activité serveur 3/6/12 mois, ventes d’articles et commandes confirmées, deux modes de vente, priorités et démarrage ; dernières commandes directes et groupages via /commerce/orders (91 tests navigateur réussis) | Priorités exhaustives : l’aperçu actuel annonce explicitement ses 20 groupages |
 | Statistiques | Écran existant branché sur analytics/business, thème partagé | Comparaison visuelle V4.6 et finalisation |
 | Catalogue | Recherche/tri/pagination globaux, variantes incluses sans N+1, options/pastilles/combinaisons/exclusions, édition/désactivation versionnées | Validation navigateur en cours ; rapprochement visuel des fiches détaillées ; vérifier toutes les interactions et limites |
 | Vente directe | Parcours existants conservés, accès égal à celui des groupages | Présentation par produit, statuts distincts, publication multiple avec bilan/reprise, stock/prix versionnés |
 | Groupages | Parcours métier existants conservés | Refonte complète du wizard et de Suivi/Dossier, neuf états et opérations annexes |
-| Commandes | Projection serveur unifiée type+ID, recherche/filtres/pagination globaux, indicateurs financiers canoniques distincts, liste Angular, retours aux filtres, détail direct en un clic ; anciennes routes conservées | Terminer validation navigateur du lot ; rapprocher les détails de la maquette et synchroniser l’accueil |
+| Commandes | Projection serveur unifiée type+ID, recherche/filtres/pagination globaux, indicateurs financiers canoniques distincts, liste Angular, retours aux filtres, détail direct en un clic ; anciennes routes conservées | Rapprocher les détails de la maquette ; accueil désormais synchronisé |
 | Finances | Garde-fous et API existants conservés | Refonte complète avec sources éligibles, devis, frais, net, historique, réserves et statuts incertains |
-| Public / panier / checkout | Parcours et protections existants conservés | Regroupement stable par productId, variantes/quantités, livraison/GPS/manuel, récapitulatif et capacité e-mail |
+| Public / panier / checkout | Produits regroupés par productId, fiches avec options progressives et quantités, identifiants d’offres préservés ; récapitulatif serveur et capacité e-mail groupage implémentés | Validation finale du récapitulatif en cours ; branchement direct de la confirmation hébergée, harmonisation livraison/GPS/manuel |
 | Retour / suivi / récupération | Parcours existants conservés | Vérification de la preuve serveur, polling borné, reprise et OTP selon V4.6 |
 | Auth / boutique / profil / aide | Parcours existants conservés, thème partagé | Refonte complète et validations réelles, profil lecture seule quand non modifiable |
 | Abonnement marchand | API et mécanismes existants conservés | Refonte V4.6, prix serveur, essai, J−7, périodes futures, restrictions limitées au nouveau commerce |
@@ -76,7 +77,7 @@ Autorisation uniquement ORDER / DIRECT_ORDER ; jamais SUBSCRIPTION_INVOICE.
 Injection exclusivement dans le payload sortant du provider, sans persistance comme contact client ni modification des snapshots.
 Contrôles précoces de PaymentTransactions et DirectCustomerPaymentInitiation adaptés.
 Documentation : `Backend/docs/saspay/TECHNICAL_EMAIL_V46.md`.
-Aucune adresse réelle ni preuve d’accord fournisseur configurée. Le branchement complet de la capacité publique et du formulaire client n’est pas terminé.
+Aucune adresse réelle ni preuve d’accord fournisseur configurée. La capacité publique ORDER/DIRECT_ORDER est implémentée et testée (57 tests backend). Le formulaire groupage est branché avant récapitulatif ; validation navigateur en cours. Le checkout direct reste à adapter.
 
 ### Statistiques commerciales consolidées
 
@@ -95,6 +96,18 @@ Le produit simple conserve la variante DEFAULT créée par le serveur ; le clien
 Photos, ajout unitaire de variantes existant, archivage et restauration conservés.
 
 ## Résultats de vérification
+
+### Lot public du 3 décembre (changements locaux)
+
+- Accueil : `HomeStore` et `RecentOrders` lisent `/commerce/orders`, distinguent les deux activités et leurs statuts financiers. 91 scénarios navigateur réussis, `.v46-home-unified-e2e.log`.
+- Identité publique : `PublicOfferView.productId` et `DirectStorefrontService.Offer.productId` proviennent du catalogue serveur. 74 tests backend réussis, `.v46-public-identities.log`.
+- Fiches produit : `PublicProductPage` et `productGroups` regroupent par produit, jamais par nom. Options progressives, combinaisons absentes/épuisées désactivées, offre explicite quand plusieurs offres partagent les options, quantité bornée et panier isolé. Les prix et révisions restent revalidés au checkout. 577 tests Angular puis 35 scénarios Chromium réussis, `.v46-product-unit.log` et `.v46-product-e2e.log`.
+- Politique publique de paiement : `PublicCheckoutPolicyController` expose uniquement les trois champs nécessaires au formulaire, conserve toutes les gates et refuse les abonnements. 57 tests backend réussis, `.v46-public-payment-policy.log`.
+- Estimation groupage : `CheckoutService.preview` et `CheckoutAmounts` partagent le calcul avec la commande réelle. Aucun client, commande ou paiement créé par l’aperçu. 85 tests backend réussis, `.v46-checkout-preview.log`.
+- Confirmation groupage : `CheckoutPage` affiche les frais réels avant la création, recueille l’accord explicite et l’e-mail en amont selon la politique. `HostedOrderCheckout` vérifie le suivi privé et le montant accepté, conserve l’idempotence et bloque les redirections en réconciliation ou avec montant incohérent. 581 tests Angular et lint réussis ; Chromium 23/24 puis relance après correction d’une attente de libellé historique. Les deux scénarios avec/sans e-mail et redirection hébergée ont réussi dès la première passe. **Relance finale : 32/32 réussis**, `.v46-public-final-e2e.log`, après correction du libellé et revue visuelle. Lint, build et 581 tests Angular réussis.
+- Preuves Angular inspectées : `docs/ux/evidence/public-product-angular-mobile-dark.png`, `public-product-angular-desktop-light.png`, `grouping-checkout-angular-mobile-light.png`. Capture du récapitulatif rafraîchie après suppression du résumé redondant et ajout des options choisies.
+- Suite locale backend complète `test` puis `verify` en cours, session 77571. Aucun résultat global final annoncé à ce stade.
+- Vente directe : le nouveau scénario `Frontend/e2e/direct-checkout-v46.spec.ts` prépare la validation du prochain lot, **non exécuté, parcours hébergé direct pas encore implémenté**. Ne pas le publier sans son implémentation et validation.
 
 | Vérification | Résultat constaté |
 | --- | --- |
@@ -160,7 +173,7 @@ Le refus d’ouverture file:// du prototype par le navigateur intégré a été 
 1. Lire ce rapport, `git status` et les diff. Rester sur la branche et la PR indiquées.
 2. Les relances catalogue (59/59), Angular (567), lint et statistiques directes sont terminées. **Ne plus modifier les sources Angular pendant une suite navigateur**, car le reload/overlay invalide ses résultats.
 3. Captures des options, de la liste catalogue et de l’accueil réellement rendus dans Chromium inspectées ; preuves sélectionnées sous docs/ux/evidence.
-4. Checkpoint catalogue/statistiques **6ed56bed** publié dans #109 ; CI entièrement verte et suite locale complète **408/408**. Lot commandes centrales validé localement : **94 backend, 572 Angular, 28/29 navigateur puis 8/8**, lint et build navigateur réussis. Journaux `.v46-central-*`. Publication du checkpoint en cours ; contrôler son SHA et la CI. Les sources Angular sont modifiables, aucune suite navigateur active. Le scan local Gitleaks a été refusé par la revue automatique pour risque d’exposition : ne pas relancer sans résolution de cette autorisation, ne pas déclarer ce contrôle local vert.
+4. Checkpoint commandes **6ce071804727ebc79ea2f6fb3efb81630c3c8589** publié dans #109 : CI run 47041261464 entièrement verte. Changements locaux non committés : accueil unifié (91 navigateur), contrats publics productId (74 backend), capacité paiement minimale (57 backend), fiches publiques direct/groupage (577 Angular et 35 navigateur, captures inspectées), estimation serveur groupage sans mutation (85 backend), récapitulatif et initiation hébergée groupage (581 Angular + lint réussis). Tests navigateur du dernier parcours terminés : 23/24 puis relance finale 32/32, `.v46-public-final-e2e.log`, session 85309 terminée. Sources Angular modifiables. Contrôle migrations immuables et 91 tests Python/outils réussis. Vérification backend complète `mvnw test` puis `verify` en cours : session 77571, `.v46-public-backend-test.log` puis `.v46-public-backend-verify.log` ; ne pas modifier le Java pendant ces exécutions. OpenAPI et client régénérés. Prochain travail : terminer les tests/captures du checkout groupage, brancher la capacité e-mail et la confirmation hébergée de vente directe, publier le checkpoint dans la même PR, puis poursuivre les autres lots obligatoires. Le scan local Gitleaks reste refusé par la revue automatique (montage du dépôt dans une image externe) ; aucune tentative de contournement.
 5. Poursuivre sans arrêt les commandes unifiées, vente directe, groupages, finances, public/checkout et tous les autres lots. Ne pas conclure après le catalogue.
 6. Avant livraison : mvnw.cmd test + verify, Angular unit/lint/build, E2E complets, navigateurs, contrôle migrations/secrets et toutes les Actions sur le dernier SHA.
 7. Fournir le rapport final uniquement en distinguant réalisé, testé, écart et prérequis externe.

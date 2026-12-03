@@ -75,12 +75,12 @@
     }
   </section>
   <section class="panel recent-panel" aria-labelledby="recent-title" [attr.aria-busy]="store.orders.loading()">
-    <div class="section-heading"><h2 id="recent-title">Dernières commandes de groupage</h2><a class="text-link" routerLink="/app/orders">Tout voir<g-icon name="arrow" /></a></div>
-    <p class="scope">Les trois dernières commandes · montant initial à régler, frais inclus.</p>
+    <div class="section-heading"><h2 id="recent-title">Dernières commandes</h2><a class="text-link" routerLink="/app/orders">Tout voir<g-icon name="arrow" /></a></div>
+    <p class="scope">Les trois dernières commandes · vente directe et groupages.</p>
     @if(store.orders.loading()) { <p role="status">Chargement des commandes…</p><g-skeleton /> }
     @else if(store.orders.error()) { <p role="alert">Les commandes sont momentanément indisponibles.</p><button gButton variant="secondary" (click)="store.orders.retry()">Réessayer les commandes</button> }
     @else if(store.recent().length) { <g-recent-orders [orders]="store.recent()" /> }
-    @else { <h3>Aucune commande de groupage pour le moment.</h3><p>Les nouvelles commandes apparaîtront ici.</p> }
+    @else { <h3>Aucune commande pour le moment.</h3><p>Les nouvelles commandes apparaîtront ici.</p> }
     <button gButton variant="ghost" [disabled]="store.orders.loading()" (click)="store.orders.retry()">Actualiser les commandes</button>
   </section>
 </div>

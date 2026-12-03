@@ -93,6 +93,74 @@ class OrderingIntegrationTests {
     }
 
     @Test
+    void previewsAuthoritativeTotalsWithoutCreatingOrdersCustomersOrPaymentRequests()
+            throws Exception {
+        for (String mode : List.of("AFTER_FINAL_ASSESSMENT", "ESTIMATED_AT_CHECKOUT")) {
+            campaign = campaign(org, variant, "FIXED", mode, "1000");
+            long ordersBefore = jdbc.queryForObject("select count(*) from orders", Long.class);
+            long customersBefore =
+                    jdbc.queryForObject("select count(*) from customers", Long.class);
+            long paymentsBefore =
+                    jdbc.queryForObject("select count(*) from payment_requests", Long.class);
+            var preview =
+                    read(
+                            mvc.perform(body(post(checkoutPath() + "-preview"), input()))
+                                    .andExpect(status().isOk())
+                                    .andExpect(header().string("Cache-Control", "no-store"))
+                                    .andExpect(jsonPath("$.trackingToken").doesNotExist())
+                                    .andExpect(jsonPath("$.organizationId").doesNotExist())
+                                    .andExpect(jsonPath("$.goodsSubtotal").value(29000))
+                                    .andExpect(jsonPath("$.platformFeeAmount").value(300))
+                                    .andReturn());
+            assertThat(jdbc.queryForObject("select count(*) from orders", Long.class))
+                    .isEqualTo(ordersBefore);
+            assertThat(jdbc.queryForObject("select count(*) from customers", Long.class))
+                    .isEqualTo(customersBefore);
+            assertThat(jdbc.queryForObject("select count(*) from payment_requests", Long.class))
+                    .isEqualTo(paymentsBefore);
+            var receipt =
+                    read(
+                            checkout(UUID.randomUUID().toString(), input())
+                                    .andExpect(status().isCreated())
+                                    .andReturn());
+            for (String field :
+                    List.of(
+                            "currency",
+                            "goodsSubtotal",
+                            "platformFeeAmount",
+                            "estimatedShippingAmount",
+                            "initialShippingChargeAmount",
+                            "initialAmountDue"))
+                assertThat(preview.get(field)).isEqualTo(receipt.get(field));
+            assertThat(preview.get("shippingLater").asBoolean())
+                    .isEqualTo(mode.equals("AFTER_FINAL_ASSESSMENT"));
+        }
+    }
+
+    @Test
+    void previewRejectsStalePricesAndOffersFromAnotherCampaign() throws Exception {
+        mvc.perform(
+                        body(
+                                post(checkoutPath() + "-preview"),
+                                request(List.of(line(offerId(), 2, "1", 0)))))
+                .andExpect(status().isConflict());
+        mvc.perform(
+                        body(
+                                post(checkoutPath() + "-preview"),
+                                request(
+                                        List.of(
+                                                line(
+                                                        UUID.randomUUID().toString(),
+                                                        2,
+                                                        "14500",
+                                                        0)))))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from orders", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from payment_requests", Long.class))
+                .isZero();
+    }
+
+    @Test
     void placesAnonymousOrderWithAuthoritativeSnapshotsAndNormalizedContact() throws Exception {
         var response =
                 checkout(key, input())

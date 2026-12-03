@@ -4,17 +4,44 @@
       <g-icon name="arrow" /> Retour au panier
     </a>
     <header class="checkout-header">
-      <p class="eyebrow">Étape 2 sur 3 · Ma commande</p>
-      <h1>Vos coordonnées</h1>
-      <p>Complétez vos informations sans créer de compte. Votre localisation nous aidera
-        à organiser la remise de vos articles.</p>
+      <p class="eyebrow">Étape {{ preview() ? '3' : '2' }} sur 3 · Ma commande</p>
+      <h1>{{ preview() ? 'Vérifiez votre commande' : 'Vos coordonnées' }}</h1>
+      <p>{{ preview() ? 'Vérifiez les articles, les frais et vos coordonnées avant de confirmer.' : 'Complétez vos informations sans créer de compte. Votre localisation nous aidera à organiser la remise de vos articles.' }}</p>
     </header>
 
     @if (store.cart.count()) {
-      <div class="checkout-layout">
+      <div class="checkout-layout" [class.review]="preview()">
         <div class="checkout-form-panel">
-          <form #form="ngForm" (ngSubmit)="form.valid && submit()" class="checkout-form" novalidate>
-            <fieldset [disabled]="store.busy()">
+          @if (store.error()) { <p class="checkout-error" role="alert">{{ store.error() }}</p> }
+          @if (preview(); as recap) {
+            <section class="final-recap" aria-label="Récapitulatif final">
+              <h2>Articles sélectionnés</h2>
+              @for (item of store.cart.items(); track item.offer.offerId) {
+                <div class="summary-row"><span>{{ item.quantity }} × {{ item.offer.catalog?.productName || item.offer.commercialLabel }}<br />{{ variantLabel(item.offer.catalog?.attributes) }}</span>
+                  <strong>{{ money(item.quantity * item.offer.unitPrice!, recap.currency) }}</strong></div>
+              }
+              <h2>Vos coordonnées</h2>
+              <p>{{ contact.firstName }} {{ contact.lastName }} · {{ contact.phone }}</p>
+              @if (contact.email) { <p>{{ contact.email }}</p> }
+              <p>{{ location.region }} · {{ location.city }} · {{ location.commune }}<br />{{ location.details }}</p>
+              <button gButton variant="secondary" type="button" [disabled]="confirming()" (click)="edit()">Modifier mes coordonnées</button>
+              <h2>Montant de la commande</h2>
+              <div class="summary-row"><span>Articles</span><strong>{{ money(recap.goodsSubtotal, recap.currency) }}</strong></div>
+              <div class="summary-row"><span>Frais de service</span><strong>{{ money(recap.platformFeeAmount, recap.currency) }}</strong></div>
+              <div class="summary-row"><span>Transport à régler maintenant</span><strong>{{ money(recap.initialShippingChargeAmount, recap.currency) }}</strong></div>
+              <div class="summary-row"><strong>Total à régler maintenant</strong><strong>{{ money(recap.initialAmountDue, recap.currency) }}</strong></div>
+              @if (recap.shippingLater) { <p>Le transport sera calculé et réglé séparément après l’évaluation finale.</p> }
+              @if (policy.hosted()) {
+                <p>Vous choisirez votre moyen de paiement sur SasPay. Des frais supplémentaires peuvent être appliqués par le partenaire ou l’opérateur. Vérifiez le montant final avant de valider.</p>
+              } @else { <p>Le paiement en ligne est indisponible pour le moment. La commande restera en attente de paiement.</p> }
+              <label class="accept-total"><input type="checkbox" [checked]="accepted()" [disabled]="confirming()"
+                (change)="accepted.set($any($event.target).checked)" /> J’accepte les articles et le total indiqué.</label>
+              <button gButton type="button" [disabled]="!accepted() || confirming()" [loading]="confirming()" (click)="submit()">
+                {{ policy.hosted() ? 'Confirmer et payer' : 'Confirmer ma commande' }}</button>
+            </section>
+          } @else {
+          <form #form="ngForm" (ngSubmit)="form.valid && prepare()" class="checkout-form" novalidate>
+            <fieldset [disabled]="preparing()">
               <section class="form-section">
                 <div class="section-title">
                   <span class="section-number">01</span>
@@ -48,8 +75,8 @@
                   }
                 </label>
                 <p id="phone-help" class="field-help">Indiquez l'indicatif du pays, par exemple +221.</p>
-                <label>Email <span class="optional">(facultatif)</span>
-                  <input gInput name="email" type="email" email autocomplete="email" maxlength="254"
+                <label>Email <span class="optional">{{ policy.emailRequired() ? '(requis pour le paiement)' : '(facultatif)' }}</span>
+                  <input gInput name="email" type="email" email autocomplete="email" maxlength="254" [required]="policy.emailRequired()"
                     [(ngModel)]="contact.email" placeholder="exemple@email.com" />
                 </label>
               </section>
@@ -122,18 +149,18 @@
               </section>
             </fieldset>
 
-            @if (store.error()) {
-              <div class="checkout-error" role="alert">{{ store.error() }}
-                <a [routerLink]="['/public/groupages', id, 'cart']">Vérifier mon panier</a>
-              </div>
-            }
+            @if (policy.loading()) { <p role="status">Vérification des conditions de paiement…</p> }
+            @if (policy.failed()) { <div class="checkout-error" role="alert">Les conditions de paiement sont indisponibles.
+              <button gButton variant="secondary" type="button" (click)="policy.load('ORDER')">Réessayer</button></div> }
             <footer class="form-footer">
-              <p>En continuant, vous créez votre commande. Aucun paiement n'est prélevé à cette étape.</p>
-              <button gButton type="submit" [disabled]="form.invalid || store.busy()"
-                [loading]="store.busy()">Continuer vers le paiement <g-icon name="arrow" /></button>
+              <p>Vérifiez ensuite le récapitulatif complet. Aucune commande ni aucun paiement à cette étape.</p>
+              <button gButton type="submit" [disabled]="form.invalid || preparing() || policy.loading() || policy.failed()"
+                [loading]="preparing()">Continuer vers le paiement <g-icon name="arrow" /></button>
             </footer>
           </form>
+          }
         </div>
+        @if (!preview()) {
         <aside class="checkout-summary" aria-label="Résumé de la commande">
           <h2>Votre commande</h2>
           <div class="summary-row"><span>Articles</span>
@@ -144,14 +171,14 @@
             <g-icon name="info" />
             <p>{{ publicShippingMessage(store.cart.group()) }}</p>
           </div>
-          <p class="total-notice">Les frais de service et, selon le groupage, les frais de transport seront détaillés
-            après la création de la commande, avant tout paiement.</p>
+          <p class="total-notice">Les frais de service et, selon le groupage, les frais de transport sont détaillés dans le récapitulatif avant confirmation.</p>
           <div class="checkout-stages">
             <div><g-icon name="check" /><span>Panier</span></div>
             <div class="current"><span class="step-dot">2</span><strong>Coordonnées</strong></div>
             <div><span class="step-dot">3</span><span>Paiement et suivi</span></div>
           </div>
         </aside>
+        }
       </div>
     } @else {
       <div class="empty-checkout">

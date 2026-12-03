@@ -442,6 +442,9 @@ class GroupingIntegrationTests {
                         "customer");
         assertThat(published.get("offers").get(0).get("catalog").get("productName").asText())
                 .isEqualTo("Produit public");
+        assertThat(published.at("/offers/0/productId").asText()).isEqualTo(id(product));
+        assertThat(published.at("/offers/0/productVariantId").asText())
+                .isEqualTo(variantId.toString());
         assertThat(published.get("offers").get(0).get("version").asLong()).isZero();
         campaign =
                 body(

@@ -1,4 +1,5 @@
 import { Component, computed, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PublicGroupingView, PublicOfferView } from '../../api/generated/models';
 import { Badge } from '../../shared/ui/badge';
 import { Button } from '../../shared/ui/button';
@@ -7,7 +8,7 @@ import { money, variantLabel } from '../../shared/utils/display';
 
 @Component({
   selector: 'g-public-offer-card',
-  imports: [Badge, Button, Icon],
+  imports: [Badge, Button, Icon, RouterLink],
   templateUrl: './public-offer-card.html',
   styleUrl: './public-offer-card.scss',
 })
@@ -15,6 +16,10 @@ export class PublicOfferCard {
   readonly group = input.required<PublicGroupingView>();
   readonly offer = input.required<PublicOfferView>();
   readonly selectedQuantity = input(0);
+  readonly productLink = input<string[]>([]);
+  readonly optionCount = input(1);
+  readonly minimum = input<number>();
+  readonly productAvailable = input<boolean>();
   readonly added = output<void>();
   readonly activeImageIndex = signal(0);
   readonly money = money;

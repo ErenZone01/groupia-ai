@@ -12,6 +12,7 @@ import { StrictHttpResponse } from '../strict-http-response';
 
 import { checkout } from '../fn/ordering-controller/checkout';
 import { Checkout$Params } from '../fn/ordering-controller/checkout';
+import { CheckoutPreview } from '../models/checkout-preview';
 import { get5 } from '../fn/ordering-controller/get-5';
 import { Get5$Params } from '../fn/ordering-controller/get-5';
 import { initiate } from '../fn/ordering-controller/initiate';
@@ -24,6 +25,8 @@ import { OrderTrackingView } from '../models/order-tracking-view';
 import { OrganizerOrderView } from '../models/organizer-order-view';
 import { PaymentAttemptView } from '../models/payment-attempt-view';
 import { PaymentFeeQuoteView } from '../models/payment-fee-quote-view';
+import { previewGroupingCheckout } from '../fn/ordering-controller/preview-grouping-checkout';
+import { PreviewGroupingCheckout$Params } from '../fn/ordering-controller/preview-grouping-checkout';
 import { quoteOrderPayment } from '../fn/ordering-controller/quote-order-payment';
 import { QuoteOrderPayment$Params } from '../fn/ordering-controller/quote-order-payment';
 import { track } from '../fn/ordering-controller/track';
@@ -113,6 +116,33 @@ export class OrderingControllerService extends BaseService {
     const resp = this.checkout$Response(params, context);
     return resp.pipe(
       map((r: StrictHttpResponse<OrderReplay>): OrderReplay => r.body)
+    );
+  }
+
+  /** Path part for operation `previewGroupingCheckout()` */
+  static readonly PreviewGroupingCheckoutPath = '/api/public/groupings/{publicIdentifier}/checkout-preview';
+
+  /**
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `previewGroupingCheckout()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  previewGroupingCheckout$Response(params: PreviewGroupingCheckout$Params, context?: HttpContext): Observable<StrictHttpResponse<CheckoutPreview>> {
+    const obs = previewGroupingCheckout(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `previewGroupingCheckout$Response()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  previewGroupingCheckout(params: PreviewGroupingCheckout$Params, context?: HttpContext): Observable<CheckoutPreview> {
+    const resp = this.previewGroupingCheckout$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<CheckoutPreview>): CheckoutPreview => r.body)
     );
   }
 

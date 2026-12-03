@@ -117,6 +117,9 @@ class DirectStorefrontIntegrationTests {
                                         "Cache-Control",
                                         org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.offers[0].productName").value("Sac en cuir"))
+                .andExpect(jsonPath("$.offers[0].productId").value(product.path("id").asText()))
+                .andExpect(jsonPath("$.offers[0].variantId").value(variantId))
+                .andExpect(jsonPath("$.offers[0].id").value(offerId))
                 .andExpect(jsonPath("$.offers[0].priceXof").value(8500))
                 .andExpect(jsonPath("$.offers[0].published").value(true));
 

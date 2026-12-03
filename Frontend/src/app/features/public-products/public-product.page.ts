@@ -138,7 +138,7 @@ export class PublicProductPage {
             id: o.id, name: o.productName, description: o.description ?? '', label: '', attributes: o.attributes,
             amount: o.priceXof, currency: 'XOF', available: o.published && o.usable,
             stock: o.stockAvailable == null ? 100 : Math.max(0, Math.min(100, o.stockAvailable)),
-            images: o.imageUrl ? [o.imageUrl] : [],
+            images: o.images?.length ? o.images.map(image => image.displayUrl || image.thumbnailUrl || '').filter(Boolean) : o.imageUrl ? [o.imageUrl] : [],
           }));
       } else {
         const group = await this.api.publicGrouping(this.identifier());

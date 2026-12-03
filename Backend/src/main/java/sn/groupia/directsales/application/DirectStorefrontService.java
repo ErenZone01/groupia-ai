@@ -1,5 +1,8 @@
 package sn.groupia.directsales.application;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -59,7 +62,10 @@ public class DirectStorefrontService implements DirectSalesAvailability {
             String imageUrl,
             Long stockAvailable,
             long stockVersion,
-            UUID productId) {}
+            UUID productId,
+            String publicationStatus,
+            boolean archived,
+            List<sn.groupia.media.api.dto.PublicProductImage> images) {}
 
     public record Storefront(
             UUID publicIdentifier, String displayName, String currency, List<Offer> offers) {}
@@ -73,7 +79,9 @@ public class DirectStorefrontService implements DirectSalesAvailability {
             boolean published,
             long version,
             Long stockAvailable,
-            long stockVersion) {}
+            long stockVersion,
+            Boolean wasPublished,
+            boolean archived) {}
 
     private final org.springframework.jdbc.core.RowMapper<Store> storeMapper =
             (rs, rowNum) ->
@@ -92,7 +100,9 @@ public class DirectStorefrontService implements DirectSalesAvailability {
                             rs.getBoolean("published"),
                             rs.getLong("version"),
                             rs.getObject("stock_available", Long.class),
-                            rs.getLong("stock_version"));
+                            rs.getLong("stock_version"),
+                            rs.getObject("was_published", Boolean.class),
+                            rs.getBoolean("archived"));
 
     private List<Store> findByOrganization(UUID organizationId) {
         return jdbc.query(
@@ -179,6 +189,146 @@ public class DirectStorefrontService implements DirectSalesAvailability {
         return manager(organizationId);
     }
 
+    public enum StockMode {
+        LIMITED,
+        UNLIMITED
+    }
+
+    public record BatchOffer(UUID variantId, Long priceXof, StockMode stockMode, Long available) {}
+
+    /**
+     * One store lock and transaction for the entire batch, including its durable replay receipt.
+     */
+    @Transactional
+    public Storefront addBatch(
+            UUID organizationId, UUID requestId, List<BatchOffer> offers, boolean published) {
+        access.requirePermission(organizationId, OrganizationPermission.MANAGE_CATALOG);
+        if (requestId == null || offers == null || offers.isEmpty() || offers.size() > 100)
+            throw new ApiException(
+                    400, "INVALID_DIRECT_BATCH", "Sélectionnez entre 1 et 100 variantes.");
+        var ids = new HashSet<UUID>();
+        for (var offer : offers) {
+            if (offer == null
+                    || offer.variantId() == null
+                    || offer.priceXof() == null
+                    || !ids.add(offer.variantId())
+                    || offer.stockMode() == null)
+                throw new ApiException(
+                        400,
+                        "INVALID_DIRECT_BATCH",
+                        "Chaque variante doit être unique, avec un prix et un mode de stock.");
+            requirePrice(offer.priceXof());
+            if ((offer.stockMode() == StockMode.UNLIMITED && offer.available() != null)
+                    || (offer.stockMode() == StockMode.LIMITED
+                            && (offer.available() == null
+                                    || offer.available() < 0
+                                    || offer.available() > 1000000000L)))
+                throw new ApiException(
+                        400,
+                        "INVALID_DIRECT_STOCK",
+                        "Indiquez le stock disponible ou choisissez explicitement le stock illimité.");
+        }
+        var store = requireStore(organizationId, true);
+        var fingerprint = batchFingerprint(offers, published);
+        var receipts =
+                jdbc.queryForList(
+                        "select creation_request_fingerprint from direct_offers where organization_id=? and creation_request_id=?",
+                        String.class,
+                        organizationId,
+                        requestId);
+        if (!receipts.isEmpty()) {
+            if (receipts.size() != offers.size()
+                    || receipts.stream().anyMatch(value -> !fingerprint.equals(value)))
+                throw new ApiException(
+                        409,
+                        "DIRECT_BATCH_KEY_REUSED",
+                        "Cette demande a déjà été utilisée pour un autre lot.");
+            return manager(organizationId);
+        }
+        if (published) entitlements.requireNewBusinessAllowed(organizationId);
+        var variants = catalog.findByIds(organizationId, ids);
+        if (!organizations.isActive(organizationId)
+                || ids.stream()
+                        .anyMatch(
+                                id ->
+                                        !Optional.ofNullable(variants.get(id))
+                                                .map(
+                                                        sn.groupia.catalog.api.dto
+                                                                        .CatalogVariantView
+                                                                ::usable)
+                                                .orElse(false)))
+            throw new ApiException(
+                    409,
+                    "DIRECT_PRODUCT_UNAVAILABLE",
+                    "Une variante n'est plus disponible. Aucun ajout n'a été effectué.");
+        var existing =
+                jdbc.queryForList(
+                        "select product_variant_id from direct_offers where storefront_id=?",
+                        UUID.class,
+                        store.id());
+        if (existing.stream().anyMatch(ids::contains))
+            throw new ApiException(
+                    409,
+                    "DIRECT_OFFER_EXISTS",
+                    "Une variante est déjà proposée. Aucun ajout n'a été effectué.");
+        if (existing.size() + offers.size() > 100)
+            throw new ApiException(
+                    409,
+                    "DIRECT_LIMIT_REACHED",
+                    "Maximum 100 offres de vente directe, archives comprises.");
+        var now = java.sql.Timestamp.from(clock.instant());
+        var rows =
+                offers.stream()
+                        .map(
+                                offer ->
+                                        new Object[] {
+                                            UUID.randomUUID(),
+                                            organizationId,
+                                            store.id(),
+                                            offer.variantId(),
+                                            offer.priceXof(),
+                                            published,
+                                            published,
+                                            offer.available(),
+                                            requestId,
+                                            fingerprint,
+                                            now,
+                                            now
+                                        })
+                        .toList();
+        jdbc.batchUpdate(
+                "insert into direct_offers (id,organization_id,storefront_id,product_variant_id,price_xof,"
+                        + "published,was_published,stock_limit,creation_request_id,creation_request_fingerprint,created_at,updated_at)"
+                        + " values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                rows);
+        return manager(organizationId);
+    }
+
+    private String batchFingerprint(List<BatchOffer> offers, boolean published) {
+        var canonical = new StringBuilder(Boolean.toString(published));
+        offers.stream()
+                .sorted(Comparator.comparing(BatchOffer::variantId))
+                .forEach(
+                        offer ->
+                                canonical
+                                        .append('|')
+                                        .append(offer.variantId())
+                                        .append(':')
+                                        .append(offer.priceXof())
+                                        .append(':')
+                                        .append(offer.stockMode())
+                                        .append(':')
+                                        .append(offer.available()));
+        try {
+            return HexFormat.of()
+                    .formatHex(
+                            MessageDigest.getInstance("SHA-256")
+                                    .digest(canonical.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 unavailable", exception);
+        }
+    }
+
     @Transactional
     public Storefront update(
             UUID organizationId, UUID offerId, long version, long priceXof, boolean published) {
@@ -187,7 +337,7 @@ public class DirectStorefrontService implements DirectSalesAvailability {
         var store = requireStore(organizationId, true);
         var existing =
                 jdbc.query(
-                        "select id,product_variant_id,price_xof,published,version,stock_limit-stock_committed AS stock_available,stock_version"
+                        "select id,product_variant_id,price_xof,published,version,stock_limit-stock_committed AS stock_available,stock_version,was_published,archived"
                                 + " from direct_offers where storefront_id = ? and id = ?",
                         offerMapper,
                         store.id(),
@@ -197,6 +347,9 @@ public class DirectStorefrontService implements DirectSalesAvailability {
         }
         var offer = existing.getFirst();
         if (published) {
+            if (offer.archived())
+                throw new ApiException(
+                        409, "DIRECT_OFFER_ARCHIVED", "Restaurez cette offre avant de la publier.");
             entitlements.requireNewBusinessAllowed(organizationId);
             if (!organizations.isActive(organizationId)
                     || !Optional.ofNullable(
@@ -209,8 +362,9 @@ public class DirectStorefrontService implements DirectSalesAvailability {
         }
         int updated =
                 jdbc.update(
-                        "update direct_offers set price_xof=?, published=?,version=version+1,"
+                        "update direct_offers set was_published=case when published or ? then true else was_published end, price_xof=?, published=?,version=version+1,"
                                 + "updated_at=? where storefront_id=? and id=? and version=?",
+                        published,
                         priceXof,
                         published,
                         java.sql.Timestamp.from(clock.instant()),
@@ -273,9 +427,9 @@ public class DirectStorefrontService implements DirectSalesAvailability {
     private Storefront project(Store store, boolean publicOnly) {
         var all =
                 jdbc.query(
-                        "select id,product_variant_id,price_xof,published,version,stock_limit-stock_committed AS stock_available,stock_version"
+                        "select id,product_variant_id,price_xof,published,version,stock_limit-stock_committed AS stock_available,stock_version,was_published,archived"
                                 + " from direct_offers where storefront_id = ?"
-                                + (publicOnly ? " and published = true" : "")
+                                + (publicOnly ? " and published = true and archived = false" : "")
                                 + " order by created_at desc, id limit 100",
                         offerMapper,
                         store.id());
@@ -312,7 +466,10 @@ public class DirectStorefrontService implements DirectSalesAvailability {
                             image,
                             row.stockAvailable(),
                             row.stockVersion(),
-                            snapshot == null ? null : snapshot.productId()));
+                            snapshot == null ? null : snapshot.productId(),
+                            publicationStatus(row),
+                            row.archived(),
+                            List.copyOf(productImages)));
         }
         return new Storefront(store.publicIdentifier(), store.name(), "XOF", List.copyOf(views));
     }
@@ -330,6 +487,45 @@ public class DirectStorefrontService implements DirectSalesAvailability {
                     409, "DIRECT_STORE_REQUIRED", "Créez d'abord votre boutique directe.");
         }
         return stores.getFirst();
+    }
+
+    private String publicationStatus(OfferRow offer) {
+        if (offer.archived()) return "ARCHIVED";
+        if (offer.published()) return "PUBLISHED";
+        if (offer.wasPublished() == null) return "UNPUBLISHED";
+        return offer.wasPublished() ? "HIDDEN" : "DRAFT";
+    }
+
+    @Transactional
+    public Storefront archive(UUID organizationId, UUID offerId, long version, boolean archived) {
+        access.requirePermission(organizationId, OrganizationPermission.MANAGE_CATALOG);
+        var store = requireStore(organizationId, true);
+        var existing =
+                jdbc.queryForList(
+                        "select archived from direct_offers where storefront_id=? and id=?",
+                        Boolean.class,
+                        store.id(),
+                        offerId);
+        if (existing.isEmpty())
+            throw new ApiException(404, "DIRECT_OFFER_NOT_FOUND", "Offre introuvable.");
+        if (existing.getFirst() == archived)
+            throw new ApiException(
+                    409,
+                    "DIRECT_ARCHIVE_STATE_CONFLICT",
+                    "L’état de cette offre a changé. Rechargez la page.");
+        int changed =
+                jdbc.update(
+                        "update direct_offers set archived=?, was_published=case when published then true else was_published end, published=false, version=version+1, updated_at=? where storefront_id=? and id=? and version=?",
+                        archived,
+                        java.sql.Timestamp.from(clock.instant()),
+                        store.id(),
+                        offerId,
+                        version);
+        if (changed != 1)
+            throw new ApiException(
+                    409, "DIRECT_VERSION_CONFLICT", "Offre modifiée. Rechargez la page.");
+        // No stock release, order mutation, refund or automatic republication.
+        return manager(organizationId);
     }
 
     private String cleanName(String input) {

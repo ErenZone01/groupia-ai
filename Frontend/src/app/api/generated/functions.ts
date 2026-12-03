@@ -129,6 +129,12 @@ export type { Quote$Params as Quote$Params } from './fn/direct-storefront-contro
 export { quote as quote } from './fn/direct-storefront-controller/quote';
 export type { Add$Params as Add$Params } from './fn/direct-storefront-controller/add';
 export { add as add } from './fn/direct-storefront-controller/add';
+export type { RestoreDirectOffer$Params as RestoreDirectOffer$Params } from './fn/direct-storefront-controller/restore-direct-offer';
+export { restoreDirectOffer as restoreDirectOffer } from './fn/direct-storefront-controller/restore-direct-offer';
+export type { ArchiveDirectOffer$Params as ArchiveDirectOffer$Params } from './fn/direct-storefront-controller/archive-direct-offer';
+export { archiveDirectOffer as archiveDirectOffer } from './fn/direct-storefront-controller/archive-direct-offer';
+export type { CreateDirectOfferBatch$Params as CreateDirectOfferBatch$Params } from './fn/direct-storefront-controller/create-direct-offer-batch';
+export { createDirectOfferBatch as createDirectOfferBatch } from './fn/direct-storefront-controller/create-direct-offer-batch';
 export type { PublicStore$Params as PublicStore$Params } from './fn/direct-storefront-controller/public-store';
 export { publicStore as publicStore } from './fn/direct-storefront-controller/public-store';
 export type { GetPublicDirectDeliveryPolicy$Params as GetPublicDirectDeliveryPolicy$Params } from './fn/direct-storefront-controller/get-public-direct-delivery-policy';

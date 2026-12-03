@@ -1,10 +1,8 @@
 <header class="ds-header">
   <div>
-    <p class="eyebrow">Ma boutique · Vente directe</p>
     <h1>Vente directe</h1>
-    <p>Un prix fixe par variante, un seul lien public pour votre sélection.</p>
   </div>
-  <a gButton variant="secondary" routerLink="/app/groupages">Mes groupages</a>
+  <button gButton [attr.aria-expanded]="adding()" (click)="adding.set(!adding())"><g-icon name="plus" /> {{ adding() ? 'Fermer' : 'Ajouter' }}</button>
 </header>
 
 @if (loading()) {
@@ -13,50 +11,44 @@
   @if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="message success" role="status">{{ notice() }}</p> }
 
-  <section class="ds-card" aria-labelledby="direct-orders-heading">
+  <section class="ds-card storefront-card" aria-labelledby="direct-shop-heading">
     <div class="section-head">
-      <div>
-        <h2 id="direct-orders-heading">Commandes directes</h2>
-        <p>Retrouvez vos commandes, leur règlement et leur préparation, indépendamment des groupages.</p>
-      </div>
-      <a gButton variant="secondary" routerLink="/app/vente-directe/commandes">
-        Consulter les commandes
-      </a>
-    </div>
-  </section>
-
-  <section class="ds-card" aria-labelledby="direct-shop-heading">
-    <div class="section-head">
-      <div><h2 id="direct-shop-heading">Votre vitrine publique</h2>
-        <p>Son adresse ne change pas lorsque vous ajoutez ou modifiez une offre.</p></div>
-      <span class="counter">{{ publishedCount() }} offre(s) publique(s)</span>
-    </div>
-    <form class="store-name" (ngSubmit)="saveName()">
-      <label for="direct-store-name">Nom affiché aux clientes</label>
-      <div class="inline-form">
-        <input id="direct-store-name" name="name" [(ngModel)]="name" required maxlength="160"
-          [disabled]="busy()" placeholder="Ex. Boutique Awa" />
-        <button gButton type="submit" [disabled]="busy() || !name.trim()">Enregistrer</button>
-      </div>
-    </form>
-    @if (store()?.publicIdentifier) {
-      <label class="store-name" for="public-direct-link">Lien permanent de votre boutique</label>
-      <div class="inline-form">
-        <input id="public-direct-link" [value]="publicLink()" readonly />
-        <button type="button" gButton variant="secondary" [disabled]="busy()" (click)="copyLink()">
-          <g-icon name="link" /> Copier
-        </button>
-        <a gButton variant="secondary" [routerLink]="['/v', store()!.publicIdentifier]"
-          target="_blank" rel="noopener">Aperçu</a>
-      </div>
-      @if (!publishedCount()) {
-        <p class="note">Le lien sera accessible aux clientes après publication de votre première offre active.</p>
+      <div class="store-heading"><g-icon name="store" /><div><h2 id="direct-shop-heading">Ma vitrine</h2>
+        <p>{{ publishedCount() }} offre(s) publiée(s)</p></div></div>
+      @if (store()?.publicIdentifier) {
+        <a class="small-link" [routerLink]="['/v', store()!.publicIdentifier]" target="_blank" rel="noopener">Aperçu</a>
       }
+    </div>
+    <div class="store-actions">
+      <button gButton variant="secondary" [disabled]="busy() || !store()?.publicIdentifier" (click)="copyLink()"><g-icon name="link" /> Partager</button>
+      <button gButton variant="secondary" [disabled]="!deliveryPolicy()" (click)="deliveryOpen.set(!deliveryOpen())">Livraison</button>
+    </div>
+    <details class="store-settings" [open]="!store()?.publicIdentifier">
+      <summary>{{ store()?.publicIdentifier ? 'Nom et lien de la vitrine' : 'Créer ma vitrine' }}</summary>
+      <form class="store-name" (ngSubmit)="saveName()">
+        <label for="direct-store-name">Nom affiché aux clientes</label>
+        <div class="inline-form">
+          <input id="direct-store-name" name="name" [(ngModel)]="name" required maxlength="160" [disabled]="busy()" placeholder="Ex. Boutique Awa" />
+          <button gButton type="submit" [disabled]="busy() || !name.trim()">Enregistrer</button>
+        </div>
+      </form>
+      @if (store()?.publicIdentifier) {
+        <label class="store-name" for="public-direct-link">Lien permanent de votre boutique</label>
+        <input id="public-direct-link" [value]="publicLink()" readonly />
+      }
+    </details>
+    @if (store()?.publicIdentifier && !publishedCount()) {
+      <p class="note">Publiez votre première offre active pour rendre votre vitrine accessible.</p>
     }
   </section>
+  <a class="ds-card orders-shortcut" routerLink="/app/orders" [queryParams]="{type: 'DIRECT'}">
+    <g-icon name="orders" /><span><strong>Commandes directes</strong><small>Règlements, préparation et remise</small></span><g-icon name="chevron" />
+  </a>
 
   @if (store()?.publicIdentifier && deliveryPolicy()) {
-    <section class="ds-card" aria-labelledby="direct-delivery-heading">
+    <details class="ds-card delivery-panel" [hidden]="!deliveryOpen()" [open]="deliveryOpen()" (toggle)="deliveryOpen.set($any($event.target).open)">
+      <summary>Livraison et tarifs</summary>
+    <section aria-labelledby="direct-delivery-heading">
       <div class="section-head">
         <div>
           <h2 id="direct-delivery-heading">Où pouvez-vous livrer ?</h2>
@@ -91,8 +83,7 @@
             [disabled]="busy()" />
           <span><strong>Pas de livraison</strong><small>Les clientes devront choisir le retrait.</small></span>
         </label>
-        <p class="note">Les points de retrait et les zones de vente indépendantes seront configurés
-          dans une prochaine étape. Ce réglage concerne uniquement les livraisons.</p>
+        <p class="note">Ces régions définissent la couverture de livraison de votre boutique.</p>
         <button gButton type="submit"
           [disabled]="busy() || (deliveryMode === 'SELECTED' && !deliverySelected.length)">
           Enregistrer les zones
@@ -124,17 +115,31 @@
         </form>
       }
     </section>
+    </details>
   }
 
-  <section class="ds-card" aria-labelledby="add-direct-heading">
+  <details class="ds-card add-panel" [hidden]="!adding()" [open]="adding()" (toggle)="adding.set($any($event.target).open)">
+    <summary>Mettre des produits en vente</summary>
+  <section aria-labelledby="add-direct-heading">
     <div class="section-head">
-      <div><h2 id="add-direct-heading">Ajouter un article en vente directe</h2>
-      <p>Choisissez une variante existante. Le prix est indépendant des prix de groupage.</p></div>
+      <div><h2 id="add-direct-heading">Mettre des produits en vente</h2>
+      <p>Sélectionnez vos options, fixez les prix et les quantités, puis vérifiez votre lot.</p></div>
       <a routerLink="/app/products" class="small-link">Gérer les produits</a>
     </div>
     @if (!store()?.publicIdentifier) {
       <p class="note">Enregistrez d'abord le nom de votre boutique pour activer les offres.</p>
     }
+    <form class="catalog-search inline-form" (ngSubmit)="changePage(0)">
+      <label for="direct-catalog-search">Rechercher dans le catalogue</label>
+      <input id="direct-catalog-search" name="catalogQuery" [(ngModel)]="catalogQuery" maxlength="160" [disabled]="busy()" placeholder="Produit, option ou référence" />
+      <button gButton variant="secondary" [disabled]="busy()">Rechercher</button>
+    </form>
+    @if (context.selectedId(); as organizationId) {
+      <g-direct-batch-publisher [organizationId]="organizationId" [products]="products()" [offers]="store()?.offers ?? []"
+        [disabled]="busy() || !store()?.publicIdentifier" (changed)="acceptBatch($event)" (recoverable)="adding.set(true)" (working)="busy.set($event)" />
+    }
+    <details class="single-add">
+      <summary>Ajout unitaire en brouillon</summary>
     <form class="offer-form" (ngSubmit)="add()">
       <label for="variant-id">Produit et variante</label>
       <select id="variant-id" name="variant" [(ngModel)]="selectedVariant"
@@ -151,6 +156,7 @@
       <button gButton type="submit" [disabled]="busy() || !store()?.publicIdentifier || !selectedVariant ||
         !priceXof || priceXof < 1 || priceXof > 999999999999">Ajouter en brouillon</button>
     </form>
+    </details>
     <div class="pagination" aria-label="Parcourir les variantes du catalogue">
       <button type="button" [disabled]="busy() || page() === 0" (click)="changePage(page()-1)">Précédents</button>
       <span>Page {{ page() + 1 }} / {{ totalPages() || 1 }} du catalogue</span>
@@ -159,14 +165,40 @@
     </div>
   </section>
 
-  <section class="ds-card" aria-labelledby="offers-direct-heading">
+  </details>
+
+  <section class="offers-section" aria-labelledby="offers-direct-heading">
     <div class="section-head">
-      <div><h2 id="offers-direct-heading">Offres de vente directe</h2>
-        <p>Seules les offres publiées et les variantes actives sont visibles publiquement.</p></div>
+      <div><h2 id="offers-direct-heading">Mes offres</h2></div>
       <span class="counter">{{ store()?.offers?.length ?? 0 }} offre(s)</span>
     </div>
+    <div class="offer-filters">
+      <label>Rechercher une offre<input type="search" [ngModel]="offerQuery()" (ngModelChange)="offerQuery.set($event)" placeholder="Produit ou option" /></label>
+      <label>État des offres<select [ngModel]="offerStatus()" (ngModelChange)="offerStatus.set($event)">
+        <option value="ALL">Toutes les offres</option><option value="PUBLISHED">Publiées</option>
+        <option value="DRAFT">Brouillons</option><option value="HIDDEN">Masquées</option>
+        <option value="ARCHIVED">Archivées</option><option value="UNPUBLISHED">Non publiées (historique inconnu)</option>
+        <option value="SOLD_OUT">Stock épuisé</option>
+      </select></label>
+    </div>
+    @if (archiveTarget(); as target) {
+      <section class="archive-confirm" aria-label="Confirmer le changement de visibilité">
+        <h3>{{ target.archived ? 'Restaurer' : 'Archiver' }} {{ target.productName }} ?</h3>
+        <p>{{ target.archived ? 'L’offre restera masquée jusqu’à votre prochaine publication.' : 'L’offre sera retirée de la vitrine. Les commandes et le stock réservé seront conservés.' }}</p>
+        <button gButton variant="secondary" (click)="archiveTarget.set(null)">Annuler</button>
+        <button gButton [disabled]="busy()" (click)="confirmArchive()">Confirmer {{ target.archived ? 'la restauration' : 'l’archivage' }}</button>
+      </section>
+    }
     <div class="offer-list">
-      @for (offer of store()?.offers ?? []; track offer.id) {
+      @for (group of offerGroups(); track group.id) {
+        <details class="product-offers" [attr.aria-label]="group.offers[0].productName">
+          <summary class="product-summary">
+            <span class="visual">@if (group.offers[0].imageUrl) { <img [src]="group.offers[0].imageUrl!" alt="" loading="lazy" /> } @else { <g-icon name="box" /> }</span>
+            <span class="product-summary-copy"><strong>{{ group.offers[0].productName }}</strong>
+              <small>{{ group.offers.length }} option(s) · {{ groupPublished(group.offers) }} publiée(s)</small>
+              <b>{{ priceRange(group.offers) }}</b></span><g-icon name="chevron" />
+          </summary>
+        @for (offer of group.offers; track offer.id) {
         <article class="offer">
           <div class="visual">
             @if (offer.imageUrl) {
@@ -176,10 +208,14 @@
           <div class="offer-details">
             <strong>{{ offer.productName }}</strong>
             <span class="meta">{{ variantLabel(offer.attributes) }}</span>
-            <span class="meta">{{ offer.published ? 'Publiée' : 'Brouillon / masquée' }}
+            <span class="meta">{{ publicationLabel(offer) }}
               @if (!offer.usable) { · Variante indisponible }
             </span>
+            <span class="meta">{{ offer.stockAvailable === 0 ? 'Épuisée' : offer.stockAvailable == null ? 'Stock sans limite' : offer.stockAvailable + ' disponible(s)' }}</span>
           </div>
+          <details class="offer-edit">
+            <summary>Gérer cette option</summary>
+            <div class="offer-edit-fields">
           <div class="price-cell">
             <label [for]="'direct-offer-price-' + offer.id">Prix (F CFA)</label>
             <input [id]="'direct-offer-price-' + offer.id" type="number"
@@ -188,25 +224,38 @@
               (input)="setPrice(offer.id, $any($event.target).value)" />
           </div>
           <form class="price-cell" (ngSubmit)="saveStock(offer)">
+            <label [for]="'direct-stock-mode-' + offer.id">Gestion du stock</label>
+            <select [id]="'direct-stock-mode-' + offer.id" [name]="'stock-mode-' + offer.id" [(ngModel)]="stockModes[offer.id]" [disabled]="busy()">
+              <option value="LIMITED">Quantité limitée</option><option value="UNLIMITED">Sans limite</option>
+            </select>
+            @if (stockModes[offer.id] === 'LIMITED') {
             <label [for]="'direct-stock-' + offer.id">Stock encore disponible</label>
             <input [id]="'direct-stock-' + offer.id" [name]="'stock-' + offer.id" type="number"
               min="0" max="1000000000" step="1" [(ngModel)]="stockInputs[offer.id]" [disabled]="busy()"
-              placeholder="Sans limite" />
-            <small>Quantité hors commandes déjà réservées. Vide : sans limite. Zéro : épuisé.</small>
+              required />
+            }
+            <small>Quantité hors commandes déjà réservées. Zéro : épuisé.</small>
             <button gButton variant="secondary" type="submit" [disabled]="busy()">Enregistrer le stock</button>
           </form>
           <div class="offer-actions">
             <button type="button" gButton variant="secondary" [disabled]="busy()"
               (click)="update(offer, offer.published)">Enregistrer</button>
-            <button type="button" gButton [disabled]="busy() || (!offer.published && !offer.usable)"
+            <button type="button" gButton [disabled]="busy() || offer.archived || (!offer.published && !offer.usable)"
               (click)="update(offer, !offer.published)">
               {{ offer.published ? 'Dépublier' : 'Publier' }}
             </button>
+            <button type="button" gButton variant="secondary" [disabled]="busy()" (click)="archiveTarget.set(offer)">
+              {{ offer.archived ? 'Restaurer' : 'Archiver' }}
+            </button>
           </div>
+            </div>
+          </details>
         </article>
+        }
+        </details>
       } @empty {
-        <div class="empty"><g-icon name="store" /><h3>Pas encore d'offres</h3>
-          <p>Ajoutez votre premier article, puis publiez-le pour l'afficher dans votre boutique.</p>
+        <div class="empty"><g-icon name="store" /><h3>{{ store()?.offers?.length ? 'Aucune offre correspondante' : 'Pas encore d’offres' }}</h3>
+          <p>Ajoutez un produit en vente ou ajustez vos filtres.</p>
         </div>
       }
     </div>

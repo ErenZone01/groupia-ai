@@ -10272,6 +10272,332 @@
         } ]
       }
     },
+    "/api/organizations/{organizationId}/direct-store/offers/{offerId}/restore" : {
+      "post" : {
+        "tags" : [ "direct-storefront-controller" ],
+        "operationId" : "restoreDirectOffer",
+        "parameters" : [ {
+          "name" : "organizationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "offerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OfferVersion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Storefront"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Authentication failed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Organization membership or permission denied",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "BearerJWT" : [ ]
+        } ]
+      }
+    },
+    "/api/organizations/{organizationId}/direct-store/offers/{offerId}/archive" : {
+      "post" : {
+        "tags" : [ "direct-storefront-controller" ],
+        "operationId" : "archiveDirectOffer",
+        "parameters" : [ {
+          "name" : "organizationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "offerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OfferVersion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Storefront"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Authentication failed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Organization membership or permission denied",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "BearerJWT" : [ ]
+        } ]
+      }
+    },
+    "/api/organizations/{organizationId}/direct-store/offers/batch" : {
+      "post" : {
+        "tags" : [ "direct-storefront-controller" ],
+        "operationId" : "createDirectOfferBatch",
+        "parameters" : [ {
+          "name" : "organizationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Unique logical-operation key; reuse unchanged on retry. Changed request content with the same key returns 409.",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 128,
+            "minLength" : 16,
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BatchInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Storefront"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid JSON, fields or business input",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Resource or private tracking access unavailable",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Version, idempotency or business state conflict",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal failure without sensitive details",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Authentication failed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Organization membership or permission denied",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupiaProblem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "BearerJWT" : [ ]
+        } ]
+      }
+    },
     "/api/organizations/{organizationId}/direct-orders/{orderId}/start-preparation" : {
       "post" : {
         "tags" : [ "direct-order-management-controller" ],
@@ -18028,6 +18354,41 @@
           "productId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "publicationStatus" : {
+            "type" : "string"
+          },
+          "archived" : {
+            "type" : "boolean"
+          },
+          "images" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicProductImage"
+            }
+          }
+        }
+      },
+      "PublicProductImage" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "displayUrl" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -19150,13 +19511,13 @@
           "charset" : {
             "type" : "string"
           },
-          "attachment" : {
+          "inline" : {
             "type" : "boolean"
           },
           "formData" : {
             "type" : "boolean"
           },
-          "inline" : {
+          "attachment" : {
             "type" : "boolean"
           }
         }
@@ -19164,6 +19525,23 @@
       "HttpHeaders" : {
         "type" : "object",
         "properties" : {
+          "connection" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ifModifiedSince" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contentType" : {
+            "$ref" : "#/components/schemas/MediaType"
+          },
+          "contentLength" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "empty" : {
             "type" : "boolean"
           },
@@ -19174,6 +19552,9 @@
           "host" : {
             "type" : "object",
             "properties" : {
+              "hostString" : {
+                "type" : "string"
+              },
               "address" : {
                 "type" : "object",
                 "properties" : {
@@ -19231,9 +19612,6 @@
               },
               "hostName" : {
                 "type" : "string"
-              },
-              "hostString" : {
-                "type" : "string"
               }
             }
           },
@@ -19252,10 +19630,6 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "contentLength" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "range" : {
             "type" : "array",
             "items" : {
@@ -19268,7 +19642,7 @@
               "$ref" : "#/components/schemas/MediaType"
             }
           },
-          "acceptLanguageAsLocales" : {
+          "acceptCharset" : {
             "type" : "array",
             "items" : {
               "type" : "string"
@@ -19280,22 +19654,22 @@
               "type" : "string"
             }
           },
-          "acceptCharset" : {
+          "origin" : {
+            "type" : "string"
+          },
+          "accessControlAllowHeaders" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
+          },
+          "accessControlAllowOrigin" : {
+            "type" : "string"
           },
           "accessControlRequestMethod" : {
             "$ref" : "#/components/schemas/HttpMethod"
           },
-          "accessControlExposeHeaders" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "accessControlAllowHeaders" : {
+          "accessControlRequestHeaders" : {
             "type" : "array",
             "items" : {
               "type" : "string"
@@ -19310,36 +19684,63 @@
           "accessControlAllowCredentials" : {
             "type" : "boolean"
           },
-          "accessControlRequestHeaders" : {
+          "accessControlExposeHeaders" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
           },
-          "accessControlAllowOrigin" : {
-            "type" : "string"
+          "contentDisposition" : {
+            "$ref" : "#/components/schemas/ContentDisposition"
           },
           "cacheControl" : {
             "type" : "string"
           },
-          "origin" : {
-            "type" : "string"
-          },
-          "contentDisposition" : {
-            "$ref" : "#/components/schemas/ContentDisposition"
-          },
-          "contentLanguage" : {
-            "type" : "string"
-          },
-          "acceptPatch" : {
+          "acceptLanguageAsLocales" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/MediaType"
+              "type" : "string"
             }
           },
-          "bearerAuth" : {
-            "type" : "string",
-            "writeOnly" : true
+          "ifUnmodifiedSince" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "accessControlMaxAge" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "allow" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HttpMethod"
+            }
+          },
+          "etag" : {
+            "type" : "string"
+          },
+          "expires" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pragma" : {
+            "type" : "string"
+          },
+          "ifMatch" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "vary" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "upgrade" : {
+            "type" : "string"
           },
           "acceptLanguage" : {
             "type" : "array",
@@ -19360,58 +19761,18 @@
             "type" : "string",
             "writeOnly" : true
           },
-          "connection" : {
+          "acceptPatch" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/MediaType"
             }
           },
-          "ifUnmodifiedSince" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "accessControlMaxAge" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "vary" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "etag" : {
+          "contentLanguage" : {
             "type" : "string"
           },
-          "expires" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "ifMatch" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "pragma" : {
-            "type" : "string"
-          },
-          "allow" : {
-            "uniqueItems" : true,
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HttpMethod"
-            }
-          },
-          "upgrade" : {
-            "type" : "string"
-          },
-          "ifModifiedSince" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "contentType" : {
-            "$ref" : "#/components/schemas/MediaType"
+          "bearerAuth" : {
+            "type" : "string",
+            "writeOnly" : true
           }
         }
       },
@@ -19443,17 +19804,17 @@
           "charset" : {
             "type" : "string"
           },
-          "concrete" : {
+          "subtypeSuffix" : {
+            "type" : "string"
+          },
+          "wildcardSubtype" : {
             "type" : "boolean"
           },
           "wildcardType" : {
             "type" : "boolean"
           },
-          "wildcardSubtype" : {
+          "concrete" : {
             "type" : "boolean"
-          },
-          "subtypeSuffix" : {
-            "type" : "string"
           }
         }
       },
@@ -21202,6 +21563,55 @@
           "priceXof" : {
             "maximum" : 999999999999,
             "minimum" : 1,
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OfferVersion" : {
+        "required" : [ "version" ],
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "minimum" : 0,
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "BatchInput" : {
+        "required" : [ "offers", "published" ],
+        "type" : "object",
+        "properties" : {
+          "offers" : {
+            "maxItems" : 100,
+            "minItems" : 1,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BatchOffer"
+            }
+          },
+          "published" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "BatchOffer" : {
+        "type" : "object",
+        "properties" : {
+          "variantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "priceXof" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stockMode" : {
+            "type" : "string",
+            "enum" : [ "LIMITED", "UNLIMITED" ]
+          },
+          "available" : {
             "type" : "integer",
             "format" : "int64"
           }

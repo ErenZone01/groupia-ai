@@ -52,6 +52,24 @@ class DirectStorefrontController {
         return direct.add(organizationId, request.variantId(), request.priceXof());
     }
 
+    record BatchInput(
+            @NotNull @Size(min = 1, max = 100)
+                    java.util.List<DirectStorefrontService.BatchOffer> offers,
+            @NotNull Boolean published) {}
+
+    @PostMapping("/api/organizations/{organizationId}/direct-store/offers/batch")
+    @io.swagger.v3.oas.annotations.Operation(operationId = "createDirectOfferBatch")
+    ResponseEntity<DirectStorefrontService.Storefront> batch(
+            @PathVariable UUID organizationId,
+            @RequestHeader("Idempotency-Key") UUID requestId,
+            @Valid @RequestBody BatchInput request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        direct.addBatch(
+                                organizationId, requestId, request.offers(), request.published()));
+    }
+
     @PutMapping("/api/organizations/{organizationId}/direct-store/offers/{offerId}")
     DirectStorefrontService.Storefront update(
             @PathVariable UUID organizationId,
@@ -67,6 +85,26 @@ class DirectStorefrontController {
 
     record StockInput(
             @NotNull @Min(0) Long stockVersion, @Min(0) @Max(1000000000L) Long available) {}
+
+    record OfferVersion(@NotNull @Min(0) Long version) {}
+
+    @PostMapping("/api/organizations/{organizationId}/direct-store/offers/{offerId}/archive")
+    @io.swagger.v3.oas.annotations.Operation(operationId = "archiveDirectOffer")
+    DirectStorefrontService.Storefront archive(
+            @PathVariable UUID organizationId,
+            @PathVariable UUID offerId,
+            @Valid @RequestBody OfferVersion input) {
+        return direct.archive(organizationId, offerId, input.version(), true);
+    }
+
+    @PostMapping("/api/organizations/{organizationId}/direct-store/offers/{offerId}/restore")
+    @io.swagger.v3.oas.annotations.Operation(operationId = "restoreDirectOffer")
+    DirectStorefrontService.Storefront restore(
+            @PathVariable UUID organizationId,
+            @PathVariable UUID offerId,
+            @Valid @RequestBody OfferVersion input) {
+        return direct.archive(organizationId, offerId, input.version(), false);
+    }
 
     @PutMapping("/api/organizations/{organizationId}/direct-store/offers/{offerId}/stock")
     DirectStorefrontService.Storefront stock(

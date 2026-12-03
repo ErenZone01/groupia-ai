@@ -1,0 +1,65 @@
+@if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+@if (notice()) { <p role="status">{{ notice() }}</p> }
+@if (pending(); as saved) {
+  <div class="review" aria-label="Publication à reprendre">
+    <h3>Vérifier le résultat du dernier lot</h3>
+    <p>{{ saved.command.offers.length }} offre(s) · {{ saved.command.published ? 'Publication demandée' : 'Brouillons demandés' }}</p>
+    <p>La reprise conserve les mêmes variantes, prix et quantités. Elle ne modifie pas une offre déjà enregistrée.</p>
+    <button gButton [disabled]="busy() || disabled()" (click)="submit(saved.command.published)">Reprendre le même lot</button>
+  </div>
+} @else {
+  <fieldset [disabled]="busy() || disabled() || reviewing()" class="products">
+    <legend>Sélectionner les options à vendre</legend>
+    @for (product of products(); track product.id) {
+      @if (product.status === 'ACTIVE') {
+        <div class="product">
+          <strong>{{ product.name }}</strong>
+          @for (variant of product.variants ?? []; track variant.id) {
+            @if (variant.active && variant.id) {
+              <label class="choice">
+                <input type="checkbox" [checked]="isSelected(variant.id)" [disabled]="existing().has(variant.id)"
+                  (change)="toggle(variant.id, (product.name ?? 'Produit') + ' · ' + variantLabel(variant.attributes), $any($event.target).checked)" />
+                {{ variantLabel(variant.attributes) }}
+                @if (existing().has(variant.id)) { <small>Déjà proposée</small> }
+              </label>
+            }
+          }
+        </div>
+      }
+    } @empty { <p>Aucun produit sur cette page. Ajoutez un produit dans le catalogue.</p> }
+  </fieldset>
+  @if (selected().length) {
+    <div class="common-price">
+      <label>Prix commun (F CFA)<input type="number" min="1" max="999999999999" step="1" [(ngModel)]="commonPrice" [disabled]="busy()" /></label>
+      <button gButton variant="secondary" [disabled]="busy()" (click)="applyPrice()">Appliquer aux options</button>
+    </div>
+    @for (row of selected(); track row.id) {
+      <fieldset class="row" [disabled]="busy() || reviewing()">
+        <legend>{{ row.label }}</legend>
+        <label>Prix (F CFA)<input type="number" min="1" max="999999999999" step="1" [ngModel]="row.price" (ngModelChange)="patch(row.id, {price: $event})" /></label>
+        <label>Gestion du stock<select [ngModel]="row.mode" (ngModelChange)="patch(row.id, {mode: $event})">
+          <option value="">Choisir</option><option value="LIMITED">Quantité limitée</option><option value="UNLIMITED">Sans limite</option>
+        </select></label>
+        @if (row.mode === 'LIMITED') {
+          <label>Quantité disponible<input type="number" min="0" max="1000000000" step="1" [ngModel]="row.available" (ngModelChange)="patch(row.id, {available: $event})" /></label>
+        }
+      </fieldset>
+    }
+    @if (reviewing()) {
+      <div class="review" aria-label="Récapitulatif du lot">
+        <h3>{{ selected().length }} option(s) prête(s)</h3>
+        @for (row of selected(); track row.id) {
+          <p><strong>{{ row.label }}</strong> · {{ money(row.price!) }} · {{ row.mode === 'UNLIMITED' ? 'Sans limite' : row.available + ' disponible(s)' }}</p>
+        }
+        <p>Le lot est enregistré en une seule fois. Une variante indisponible bloque tout le lot.</p>
+        <div class="actions">
+          <button gButton variant="secondary" [disabled]="busy()" (click)="reviewing.set(false)">Modifier le lot</button>
+          <button gButton variant="secondary" [disabled]="busy()" (click)="submit(false)">Créer les brouillons</button>
+          <button gButton [disabled]="busy()" (click)="submit(true)">Confirmer et publier le lot</button>
+        </div>
+      </div>
+    } @else {
+      <button gButton [disabled]="!valid() || busy() || disabled()" (click)="reviewing.set(true)">Vérifier le lot ({{ selected().length }})</button>
+    }
+  }
+}

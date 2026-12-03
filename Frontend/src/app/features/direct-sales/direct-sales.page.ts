@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ProductView } from '../../api/generated/models';
@@ -12,10 +12,12 @@ import { Icon } from '../../shared/ui/icon';
 import { money, variantLabel } from '../../shared/utils/display';
 import { DirectDeliveryMode, DirectDeliveryPolicy, DirectShippingSettings, DirectOffer, DirectSalesApi, DirectStorefront } from './direct-sales.api';
 import { SENEGAL_REGIONS } from '../checkout/senegal-localities';
+import { DirectBatchPublisher } from './direct-batch-publisher';
+import { productGroups } from '../public-products/product-groups';
 
 @Component({
   selector: 'g-direct-sales-page',
-  imports: [FormsModule, RouterLink, Button, Icon],
+  imports: [FormsModule, RouterLink, Button, Icon, DirectBatchPublisher],
   templateUrl: './direct-sales.page.html',
   styleUrl: './direct-sales.page.scss',
 })
@@ -32,6 +34,7 @@ export class DirectSalesPage {
   readonly shippingSettings = signal<DirectShippingSettings | null>(null);
   shippingInputs: Record<string, string> = {};
   stockInputs: Record<string, string> = {};
+  stockModes: Record<string, 'LIMITED' | 'UNLIMITED'> = {};
   readonly deliveryRegions = SENEGAL_REGIONS.map((region) => region.name);
   deliveryMode: DirectDeliveryMode = 'ALL';
   deliverySelected: string[] = [];
@@ -41,6 +44,20 @@ export class DirectSalesPage {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly offerQuery = signal('');
+  readonly offerStatus = signal('ALL');
+  readonly archiveTarget = signal<DirectOffer | null>(null);
+  readonly adding = signal(false);
+  readonly deliveryOpen = signal(false);
+  catalogQuery = '';
+  readonly offerGroups = computed(() => {
+    const query = this.offerQuery().trim().toLocaleLowerCase('fr');
+    const status = this.offerStatus();
+    const offers = (this.store()?.offers ?? []).filter(offer =>
+      (status === 'ALL' || (status === 'SOLD_OUT' ? offer.stockAvailable === 0 : this.publicationStatus(offer) === status))
+      && (!query || [offer.productName, ...Object.values(offer.attributes)].join(' ').toLocaleLowerCase('fr').includes(query)));
+    return productGroups(offers, offer => offer.productId, offer => offer.id);
+  });
   readonly money = money;
   readonly variantLabel = variantLabel;
   readonly publishedCount = computed(() => this.store()?.offers.filter((o) => o.published && o.usable).length ?? 0);
@@ -59,6 +76,7 @@ export class DirectSalesPage {
   private request = 0;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => { ++this.request; });
     effect(() => {
       const id = this.context.selectedId();
       this.auth.generation();
@@ -69,6 +87,10 @@ export class DirectSalesPage {
         this.shippingSettings.set(null);
         this.shippingInputs = {};
         this.stockInputs = {};
+        this.stockModes = {};
+        this.archiveTarget.set(null);
+        this.adding.set(false); this.deliveryOpen.set(false);
+        this.offerQuery.set(''); this.offerStatus.set('ALL'); this.catalogQuery = '';
         this.deliveryMode = 'ALL';
         this.deliverySelected = [];
         this.name = '';
@@ -89,11 +111,24 @@ export class DirectSalesPage {
       && generation === this.auth.generation();
   }
 
-  private setStore(next: DirectStorefront) {
+  setStore(next: DirectStorefront) {
     this.store.set(next);
     this.stockInputs = Object.fromEntries(next.offers.map(o => [o.id, o.stockAvailable == null ? '' : String(o.stockAvailable)]));
+    this.stockModes = Object.fromEntries(next.offers.map(o => [o.id, o.stockAvailable == null ? 'UNLIMITED' : 'LIMITED']));
     this.name = next.displayName ?? this.context.selected()?.name ?? '';
     this.prices.set(Object.fromEntries(next.offers.map((offer) => [offer.id, offer.priceXof])));
+  }
+  acceptBatch(next: DirectStorefront) {
+    this.setStore(next);
+    this.adding.set(false);
+    this.notice.set('Lot enregistré. Retrouvez les offres et leur état actuel ci-dessous.');
+  }
+  groupPublished(offers: DirectOffer[]) { return offers.filter(offer => offer.published && offer.usable).length; }
+  priceRange(offers: DirectOffer[]) {
+    const prices = offers.map(offer => offer.priceXof).filter(Number.isSafeInteger);
+    if (!prices.length) return 'Prix indisponible';
+    const min = Math.min(...prices), max = Math.max(...prices);
+    return min === max ? money(min) : `${money(min)} – ${money(max)}`;
   }
 
   private async load(id: string, seq: number) {
@@ -120,24 +155,16 @@ export class DirectSalesPage {
   }
 
   async loadProducts(id: string, page: number, seq = this.request, generation = this.auth.generation()) {
-    const data = await this.productsApi.products(id, page);
-    const details: ProductView[] = [];
-    const items = data.items ?? [];
-    for (let i = 0; i < items.length; i += 6) {
-      if (!this.current(id, seq, generation)) return;
-      details.push(...await Promise.all(items.slice(i, i + 6).map(
-        (product) => this.productsApi.product(id, product.id!),
-      )));
-    }
+    const data = await this.productsApi.searchProducts(id, page, this.catalogQuery.trim(), 'ACTIVE');
     if (!this.current(id, seq, generation)) return;
-    this.products.set(details);
+    this.products.set(data.items ?? []);
     this.page.set(page);
     this.totalPages.set(data.totalPages ?? 0);
   }
 
   async changePage(page: number) {
     const id = this.context.selectedId();
-    if (!id || page < 0 || page >= this.totalPages() || this.busy()) return;
+    if (!id || page < 0 || (page > 0 && page >= this.totalPages()) || this.busy()) return;
     const seq = this.request;
     const generation = this.auth.generation();
     this.busy.set(true);
@@ -182,7 +209,7 @@ export class DirectSalesPage {
 
   async saveStock(offer: DirectOffer) {
     const raw = this.stockInputs[offer.id]?.trim() ?? '';
-    const available = raw === '' ? null : Number(raw);
+    const available = this.stockModes[offer.id] === 'UNLIMITED' ? null : Number(raw);
     if (available !== null && (!/^\d+$/.test(raw) || !Number.isSafeInteger(available) || available > 1000000000)) {
       this.error.set('Saisissez une quantité entière positive ou zéro.');
       return;
@@ -303,6 +330,21 @@ export class DirectSalesPage {
       (id) => this.api.update(id, offer.id, offer.version, price, published),
       published ? 'Offre publiée.' : 'Offre enregistrée et masquée de la boutique publique.',
     );
+  }
+
+  publicationStatus(offer: DirectOffer): string {
+    return offer.publicationStatus ?? (offer.published ? 'PUBLISHED' : 'UNPUBLISHED');
+  }
+  publicationLabel(offer: DirectOffer): string {
+    return ({ DRAFT: 'Brouillon', PUBLISHED: 'Publiée', HIDDEN: 'Masquée', ARCHIVED: 'Archivée', UNPUBLISHED: 'Non publiée' })[this.publicationStatus(offer)] ?? 'Non publiée';
+  }
+  async confirmArchive() {
+    const offer = this.archiveTarget();
+    if (!offer) return;
+    const archived = !offer.archived;
+    this.archiveTarget.set(null);
+    await this.mutate(id => this.api.archive(id, offer.id, offer.version, archived),
+      archived ? 'Offre archivée. Les commandes et réservations sont conservées.' : 'Offre restaurée, sans republication.');
   }
 
   publicLink() {

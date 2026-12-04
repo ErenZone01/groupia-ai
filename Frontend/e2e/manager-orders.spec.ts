@@ -201,6 +201,7 @@ test('groupage : corrélation exacte et retour aux commandes', async ({ page }) 
   const state = await managerOrders(page);
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto('/app/groupages/' + groupId);
+  await page.getByRole('tab', { name: 'Dossier', exact: true }).click();
   await page.getByRole('tab', { name: 'Commandes', exact: true }).click();
   await expect(page.getByText('20 commande(s) au total')).toBeVisible();
   expect(state.calls.at(-1)?.campaign).toBe(groupId);
@@ -335,6 +336,7 @@ test('offres : titre produit et prix élevés gardent le groupage responsive à 
   state.groups[0].offers![0].unitPrice = 49_600_000;
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto('/app/groupages/' + groupId);
+  await page.getByRole('tab', { name: 'Dossier', exact: true }).click();
   await expect(page.getByRole('heading', { name: extremeProductName, level: 1 })).toBeVisible();
   await expect(page.locator('.offer-bottom .price').first()).toContainText('49');
   await noOverflow(page);

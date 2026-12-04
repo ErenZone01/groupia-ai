@@ -56,8 +56,8 @@ export class GroupiaApi {
   deactivateProductVariant(organizationId: string, productId: string, variantId: string, version: number) {
     return firstValueFrom(this.catalog.deactivateVariant({ organizationId, productId, variantId, body: { version } }));
   }
-  campaigns(organizationId: string, page = 0) {
-    return firstValueFrom(this.grouping.list2({ organizationId, page, size: 20 }));
+  campaigns(organizationId: string, page = 0, status?: string) {
+    return firstValueFrom(this.grouping.list2({ organizationId, page, size: 20, status }));
   }
   campaign(organizationId: string, campaignId: string) {
     return firstValueFrom(this.grouping.get1({ organizationId, campaignId }));

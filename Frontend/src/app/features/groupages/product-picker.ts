@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CatalogStore } from '../catalog/catalog.store';
 import { ProductMediaApi } from '../catalog/product-media.api';
@@ -23,12 +23,12 @@ import { safePrice, variantLabel } from '../../shared/utils/display';
           <h3>Catalogue de la boutique</h3>
           <label class="picker-search">
             <g-icon name="search" />
-            <input type="search" aria-label="Rechercher un produit sur cette page"
+            <input type="search" aria-label="Rechercher dans le catalogue"
               placeholder="Chercher un produit…" [ngModel]="search()"
-              (ngModelChange)="search.set($event)" />
+              (ngModelChange)="searchChanged($event)" />
           </label>
         </div>
-        <p class="picker-scope">Recherche limitée à la page de catalogue chargée.</p>
+        <p class="picker-scope">Recherche dans tous vos produits actifs, options et références.</p>
         @if (store.loading()) {
           <g-skeleton /><g-skeleton />
         } @else if (store.error()) {
@@ -222,6 +222,7 @@ export class ProductPicker {
   private readonly mediaApi = inject(ProductMediaApi);
   readonly media = signal<Record<string, ProductMediaSummary>>({});
   private mediaRequest = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
   readonly selected = signal('');
   price: number | null = null;
   label = '';
@@ -238,12 +239,10 @@ export class ProductPicker {
       ),
   );
   readonly filteredProducts = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase('fr');
     const ids = new Set(this.choices().map((choice) => choice.productId));
     return this.store.products().filter((product) =>
       product.status === 'ACTIVE' &&
-      !!product.id && ids.has(product.id) &&
-      (!query || (product.name ?? '').toLocaleLowerCase('fr').includes(query)),
+      !!product.id && ids.has(product.id),
     );
   });
   readonly selectedChoice = computed(() => this.choices().find((c) => c.variant.id === this.selected()));
@@ -270,15 +269,17 @@ export class ProductPicker {
     this.media.update((items) => ({ ...items, [id]: { ...items[id], primaryThumbnailUrl: undefined } }));
   }
   constructor() {
+    inject(DestroyRef).onDestroy(() => { clearTimeout(this.searchTimer); ++this.mediaRequest; this.store.clear(); });
     effect(() => {
       const id = this.organizationId();
+      clearTimeout(this.searchTimer);
       this.selected.set('');
       this.pickedProductId.set('');
       this.search.set('');
       this.error.set('');
       this.price = null;
       this.label = '';
-      void this.store.load(id);
+      void this.store.load(id, 0, '', 'ACTIVE');
     });
     effect(() => {
       const org = this.organizationId();
@@ -297,7 +298,11 @@ export class ProductPicker {
   load(page = 0) {
     this.pickedProductId.set('');
     this.selected.set('');
-    void this.store.load(this.organizationId(), page);
+    void this.store.load(this.organizationId(), page, this.search().trim(), 'ACTIVE');
+  }
+  searchChanged(query: string) {
+    this.search.set(query.slice(0, 160)); clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.load(), 300);
   }
   add() {
     if (this.disabled()) return;

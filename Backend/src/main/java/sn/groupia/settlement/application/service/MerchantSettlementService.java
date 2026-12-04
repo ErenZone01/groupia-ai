@@ -64,11 +64,12 @@ public class MerchantSettlementService {
     public MerchantBalance balance(UUID org, UUID campaign) {
         access.requirePermission(org, OrganizationPermission.VIEW_PAYMENTS);
         return balances.calculate(
-                org,
-                campaign,
-                access.hasPermission(org, OrganizationPermission.EXECUTE_PAYOUTS),
-                access.hasPermission(org, OrganizationPermission.MANAGE_PAYOUT_DESTINATION),
-                transactions.available());
+                        org,
+                        campaign,
+                        access.hasPermission(org, OrganizationPermission.EXECUTE_PAYOUTS),
+                        access.hasPermission(org, OrganizationPermission.MANAGE_PAYOUT_DESTINATION),
+                        transactions.available())
+                .withPolicy(transactions.payoutPolicy(org));
     }
 
     @Transactional(readOnly = true)

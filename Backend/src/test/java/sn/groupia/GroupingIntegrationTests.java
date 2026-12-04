@@ -88,6 +88,25 @@ class GroupingIntegrationTests {
     }
 
     @Test
+    void merchantDetailIncludesStableCatalogIdentityWithoutChangingCommercialPrice()
+            throws Exception {
+        var campaign = addOffer(draft(), variantId, "1234");
+        var result = body(perform(get(path(campaign))).andExpect(status().isOk()).andReturn());
+        assertThat(result.at("/offers/0/productId").asText()).isEqualTo(id(product));
+        assertThat(result.at("/offers/0/catalog/productVariantId").asText())
+                .isEqualTo(variantId.toString());
+        assertThat(result.at("/offers/0/catalog/productName").asText()).isEqualTo("Produit public");
+        assertThat(result.at("/offers/0/unitPrice").decimalValue()).isEqualByComparingTo("1234");
+        assertThat(result.at("/offers/0/images").isArray()).isTrue();
+        jdbc.update(
+                "update products set status='ARCHIVED' where id=?", UUID.fromString(id(product)));
+        var archived = body(perform(get(path(campaign))).andExpect(status().isOk()).andReturn());
+        assertThat(archived.at("/offers/0/productId").asText()).isEqualTo(id(product));
+        assertThat(archived.at("/offers/0/catalog/usable").asBoolean()).isFalse();
+        assertThat(archived.at("/offers/0/unitPrice").decimalValue()).isEqualByComparingTo("1234");
+    }
+
+    @Test
     void expiredTrialBlocksNewBusinessButLeavesDraftEditsAndExistingOpenCampaignsAvailable()
             throws Exception {
         var draft = addOffer(draft(), variantId, "1000");

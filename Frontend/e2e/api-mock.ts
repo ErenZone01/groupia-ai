@@ -93,6 +93,19 @@ export async function mockApi(
     loginFailure: options.loginFailure ?? false,
     conflict: options.conflict ?? false,
   };
+  const projectCampaign = (campaign: CampaignView): CampaignView => ({
+    ...campaign,
+    offers: campaign.offers?.map((offer) => {
+      const product = state.products.find((p) => p.variants?.some((v) => v.id === offer.productVariantId));
+      const variant = product?.variants?.find((v) => v.id === offer.productVariantId);
+      return { ...offer, productId: product?.id, sku: variant?.sku,
+        catalog: product && variant ? {
+          productVariantId: variant.id, productName: product.name, productDescription: product.description,
+          attributes: variant.attributes, usable: product.status === 'ACTIVE' && variant.active,
+        } : undefined, images: offer.images ?? [],
+      };
+    }),
+  });
   await page.route('**/api/**', async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
@@ -304,13 +317,14 @@ export async function mockApi(
     if (/\/products\/[^/]+$/.test(path))
       return reply(state.products.find((p) => p.id === path.split('/').pop()) ?? product);
     if (/\/grouping-campaigns$/.test(path)) {
+      const filtered = state.groups.filter((campaign) => !url.searchParams.get('status') || campaign.status === url.searchParams.get('status'));
       if (method === 'GET')
         return reply({
-          items: state.groups,
+          items: filtered.map(projectCampaign),
           page: 0,
           size: 20,
           totalPages: 1,
-          totalElements: state.groups.length,
+          totalElements: filtered.length,
         });
       if (method === 'POST') {
         const created = {
@@ -326,7 +340,7 @@ export async function mockApi(
     }
     const current = state.groups.find((c) => c.id === groupId);
     if (current && path.includes('/grouping-campaigns/' + groupId)) {
-      if (method === 'GET') return reply(current);
+      if (method === 'GET') return reply(projectCampaign(current));
       if (state.conflict) {
         state.conflict = false;
         current.version = 91;
@@ -362,7 +376,7 @@ export async function mockApi(
       } else if (method === 'PUT') {
         Object.assign(current, body, { version: (current.version ?? 0) + 13 });
       } else throw new Error('Uncovered mock route ' + method + ' ' + path);
-      return reply(current);
+      return reply(projectCampaign(current));
     }
     throw new Error('Unexpected API ' + method + ' ' + path);
   });

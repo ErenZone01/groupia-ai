@@ -12,6 +12,10 @@ import sn.groupia.settlement.domain.model.MerchantPayout;
 public interface MerchantPayoutProvider {
     boolean enabled();
 
+    default java.util.List<String> supportedMethods() {
+        return java.util.List.of("WAVE", "ORANGE_MONEY");
+    }
+
     /** Review eligibility only; never authorizes quotation, reservation or dispatch. */
     default boolean administrativeApprovalEligible() {
         return false;

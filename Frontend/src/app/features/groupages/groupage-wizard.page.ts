@@ -1,7 +1,8 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { apiMessage } from '../../core/http/api-error';
 import { ShippingInput } from '../../api/generated/models';
 import { GroupageStore, GroupageLine } from './groupage.store';
@@ -33,6 +34,8 @@ export class GroupageWizardPage {
   readonly store = inject(GroupageStore);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
+  private epoch = 0;
 
   readonly step = signal(1);
   readonly visited = signal(1);
@@ -55,6 +58,17 @@ export class GroupageWizardPage {
   readonly transportOptions = transportOptions;
   readonly pricingOptions = pricingOptions;
   readonly collectionOptions = collectionOptions;
+  constructor() {
+    effect(() => {
+      this.context.selectedId(); this.auth.generation();
+      untracked(() => {
+        ++this.epoch; this.store.reset(); this.step.set(1); this.visited.set(1);
+        this.title = ''; this.description = ''; this.closesAt = '';
+        this.shipping.set(defaultShipping()); this.lines.set([]); this.error.set(''); this.saving.set(false);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => { ++this.epoch; });
+  }
 
   previewTitle() {
     return this.title.trim() || 'Votre futur groupage';
@@ -165,6 +179,9 @@ export class GroupageWizardPage {
   async save(publish: boolean) {
     const organizationId = this.context.selectedId();
     if (!organizationId || this.saving()) return;
+    const epoch = this.epoch, generation = this.auth.generation();
+    const active = () => epoch === this.epoch && generation === this.auth.generation()
+      && organizationId === this.context.selectedId();
 
     const invalid = this.validateBefore(4);
     if (invalid) {
@@ -188,13 +205,16 @@ export class GroupageWizardPage {
           closesAt: this.date(),
           shippingTerms: this.shipping(),
         });
+        if (!active()) return;
       }
       for (const line of this.lines()) {
         if (!this.store.current()?.offers?.some((o) => o.productVariantId === line.productVariantId)) {
           await this.store.add(organizationId, line);
+          if (!active()) return;
         }
       }
       if (publish) await this.store.open(organizationId);
+      if (!active()) return;
       const result = this.store.current()!;
       this.toast.show(
         result.status === 'OPEN' ? 'Votre groupage est en ligne 🎉' : 'Brouillon enregistré.',
@@ -203,10 +223,11 @@ export class GroupageWizardPage {
         queryParams: result.status === 'OPEN' ? { published: '1' } : {},
       });
     } catch (e) {
+      if (!active()) return;
       this.error.set(apiMessage(e));
       this.toast.show(apiMessage(e), 'error');
     } finally {
-      this.saving.set(false);
+      if (active()) this.saving.set(false);
     }
   }
 }

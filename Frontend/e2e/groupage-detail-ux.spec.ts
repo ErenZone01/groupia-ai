@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { groupId, mockApi, noOverflow, session, productId, variantId, publicProductImage } from './api-mock';
+import { groupId, mockApi, noOverflow, session, variantId, publicProductImage } from './api-mock';
 
 for (const status of ['DRAFT', 'OPEN'] as const) {
   for (const [width, height, theme] of [
@@ -7,7 +7,7 @@ for (const status of ['DRAFT', 'OPEN'] as const) {
     [390, 844, 'dark'],
     [1280, 900, 'light'],
   ] as const) {
-    test(`détail V2 ${status}, ${width}px ${theme} : compact et actions utiles`, async ({ page }, info) => {
+    test(`détail V4.6 ${status}, ${width}px ${theme} : compact et actions utiles`, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await page.addInitScript((value) => localStorage.setItem('groupia.theme', value), theme);
       await session(page);
@@ -19,29 +19,28 @@ for (const status of ['DRAFT', 'OPEN'] as const) {
       await expect(hero.getByRole('heading', { name: 'Les essentiels de la rentrée' })).toBeVisible();
       await expect(hero.locator('.detail-meta')).toContainText('10:30');
       await expect(hero.locator('.detail-meta')).toContainText('1 offre(s)');
-      await expect(hero.locator('.detail-next-step')).not.toBeEmpty();
-      await expect(page.getByRole('tab', { name: 'Offres' })).toBeVisible();
-      await expect(page.getByRole('tab', { name: 'Commandes' })).toBeVisible();
-      await expect(page.getByRole('tab', { name: 'Infos' })).toBeVisible();
-      await expect(page.getByRole('tab', { name: 'Aperçu' })).toHaveCount(0);
-      await expect(page.getByRole('tab', { name: 'Fournisseur' })).toHaveCount(1);
+      await expect(page.getByRole('tab', { name: 'Suivi', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Dossier', exact: true })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Offres', exact: true })).toHaveCount(0);
       await expect(page.locator('g-logistics-panel, g-merchant-funds-panel, g-completion-panel')).toHaveCount(0);
       if (status === 'OPEN') {
-        const share = page.getByRole('region', { name: 'Partager le groupage' });
-        await expect(share.getByRole('link', { name: 'Voir comme une cliente' })).toBeVisible();
-        await expect(share.locator('.share-link')).not.toBeVisible();
-        await share.locator('summary').click();
-        await expect(share.locator('.share-link')).toBeVisible();
-        await expect(hero.getByRole('button', { name: 'Copier le lien' })).toBeVisible();
-        await page.getByRole('tab', { name: 'Commandes' }).click();
-        await page.getByRole('button', { name: 'Fermer les commandes' }).click();
+        await expect(page.getByRole('button', { name: 'Partager', exact: true })).toBeVisible();
+        await page.getByText('Aperçu et lien public', { exact: true }).click();
+        await expect(page.getByRole('link', { name: 'Voir comme une cliente' })).toBeVisible();
+        await expect(page.getByLabel('Lien public du groupage')).toHaveValue(/public\/groupages/);
+        await page.getByRole('button', { name: 'Clôturer la collecte' }).click();
         await expect(page.getByRole('group', { name: 'Confirmation de fermeture' })).toBeVisible();
-        await page.getByRole('button', { name: 'Annuler' }).click();
+        await page.getByRole('button', { name: 'Annuler', exact: true }).click();
         await expect(page.getByRole('group', { name: 'Confirmation de fermeture' })).toHaveCount(0);
       } else {
-        await expect(hero.getByRole('button', { name: 'Publier le groupage' })).toBeVisible();
-        await expect(page.getByRole('region', { name: 'Partager le groupage' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Publier le groupage' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Partager', exact: true })).toHaveCount(0);
       }
+      await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
+      await page.screenshot({ path: info.outputPath(`suivi-v46-${status}-${width}-${theme}.png`), fullPage: true });
+      await page.getByRole('tab', { name: 'Dossier', exact: true }).click();
+      await expect(page.getByRole('tab', { name: 'Offres', exact: true })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Commandes', exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'Infos' }).click();
       const shipping = page.locator('.shipping-summary');
       await expect(shipping.getByRole('heading', { name: 'Livraison' })).toBeVisible();
@@ -60,16 +59,19 @@ for (const status of ['DRAFT', 'OPEN'] as const) {
 for (const [status, expected, absent] of [
   ['CLOSED', ['Fournisseur', 'Finances'], ['Transport', 'Retraits', 'Bilan']],
   ['SUPPLIER_ORDERED', ['Fournisseur', 'Transport', 'Finances'], ['Retraits', 'Bilan']],
+  ['IN_TRANSIT', ['Fournisseur', 'Transport', 'Finances'], ['Retraits', 'Bilan']],
   ['ARRIVED', ['Transport', 'Retraits', 'Finances'], ['Bilan']],
   ['DISTRIBUTING', ['Retraits', 'Bilan', 'Finances'], []],
   ['COMPLETED', ['Retraits', 'Bilan', 'Finances'], []],
   ['CANCELLED', ['Offres', 'Commandes', 'Infos'], ['Fournisseur', 'Transport', 'Finances']],
 ] as const) {
-  test(`détail V2 ${status} : sections adaptées sans surcharge`, async ({ page }) => {
+  test(`détail V4.6 ${status} : sections adaptées sans surcharge`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await session(page);
     await mockApi(page, { status });
     await page.goto('/app/groupages/' + groupId);
+    await expect(page.getByRole('tab', {name:'Suivi', exact:true})).toHaveAttribute('aria-selected','true');
+    await page.getByRole('tab', {name:'Dossier', exact:true}).click();
     for (const label of expected) await expect(page.getByRole('tab', { name: label })).toBeVisible();
     for (const label of absent) await expect(page.getByRole('tab', { name: label })).toHaveCount(0);
     await expect(page.locator('g-logistics-panel, g-merchant-funds-panel, g-completion-panel')).toHaveCount(0);
@@ -77,7 +79,7 @@ for (const [status, expected, absent] of [
   });
 }
 
-test('détail V2 : anciens liens, navigation au clavier et retour', async ({ page }) => {
+test('détail V4.6 : anciens liens, navigation au clavier et retour', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await session(page);
   await mockApi(page, { status: 'OPEN' });
@@ -91,20 +93,33 @@ test('détail V2 : anciens liens, navigation au clavier et retour', async ({ pag
   await noOverflow(page);
 });
 
-test('détail V2 : miniatures et longue liste sans défilement initial', async ({ page }) => {
+test('liste V4.6 : filtre global et résultat vide explicite', async ({ page }) => {
+  await session(page);
+  const state = await mockApi(page, { status: 'OPEN' });
+  await page.goto('/app/groupages');
+  await expect(page.getByRole('link', { name: 'Voir le groupage Les essentiels de la rentrée' })).toBeVisible();
+  await page.getByLabel('Étape du groupage').selectOption('COMPLETED');
+  await expect(page.getByText('Aucun groupage à cette étape', { exact: true })).toBeVisible();
+  await expect(page.getByText('Votre premier groupage vous attend', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Voir tous les groupages', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Voir le groupage Les essentiels de la rentrée' })).toBeVisible();
+  expect(state.calls.filter((call) => call.path.endsWith('/grouping-campaigns'))).toHaveLength(3);
+  await noOverflow(page);
+});
+
+test('détail V4.6 : miniatures et longue liste sans défilement initial', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await session(page);
   const state = await mockApi(page, { status: 'OPEN' });
   state.groups[0].offers = Array.from({ length: 9 }, (_, i) => ({
     id: 'offre-' + i, productVariantId: variantId, commercialLabel: 'Chemise ' + (i + 1),
     unitPrice: 5000, currency: 'XOF', active: true, version: 1, priceRevision: 1,
+    images: [{ thumbnailUrl: publicProductImage, displayUrl: publicProductImage, position: 0 }],
   }));
-  await page.route('**/api/organizations/*/product-media*', route =>
-    route.fulfill({ json: [{ productId, enabled: true, primaryThumbnailUrl: publicProductImage }] }),
-  );
   await page.goto('/app/groupages/' + groupId + '?tab=products');
   const offers = page.locator('.offer-list .product');
   await expect(offers).toHaveCount(4);
+  expect(state.calls.some((call) => /\/products(?:\/|$)|\/product-media/.test(call.path))).toBe(false);
   await expect(offers.first().getByRole('img', { name: 'Chemise 1' })).toBeVisible();
   await page.getByRole('button', { name: 'Voir toutes les offres (9)' }).click();
   await expect(offers).toHaveCount(9);

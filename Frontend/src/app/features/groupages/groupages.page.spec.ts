@@ -5,6 +5,7 @@ import { CampaignPage } from '../../api/generated/models';
 import { GroupiaApi } from '../../api/groupia-api';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
 import { GroupagesPage } from './groupages.page';
+import { AuthService } from '../../core/auth/auth.service';
 
 describe('GroupagesPage V1 — contexte boutique et pagination', () => {
   const selectedId = signal<string | null>('boutique-a');
@@ -32,6 +33,7 @@ describe('GroupagesPage V1 — contexte boutique et pagination', () => {
       providers: [
         provideRouter([]),
         { provide: GroupiaApi, useValue: api },
+        { provide: AuthService, useValue: { generation: signal(0) } },
         { provide: BoutiqueContextService, useValue: { selectedId } },
       ],
     });
@@ -42,6 +44,19 @@ describe('GroupagesPage V1 — contexte boutique et pagination', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  it('filtre sur le serveur, reprend à la première page et ignore la réponse précédente', async () => {
+    component.filter('CLOSED');
+    expect(api.campaigns).toHaveBeenLastCalledWith('boutique-a', 0, 'CLOSED');
+    pending[0].resolve({ items: [{ id: 'old' }] });
+    await Promise.resolve();
+    expect(component.data()).toBeNull();
+    pending[1].resolve({ page: 0, totalElements: 1, items: [{ id: 'closed', status: 'CLOSED' }] });
+    await Promise.resolve();
+    expect(component.data()?.items?.[0]?.id).toBe('closed');
+    component.filter('INVALID');
+    expect(api.campaigns).toHaveBeenCalledTimes(2);
+  });
 
   it('présente les statuts sans inventer de lien public', () => {
     expect(component.statusHint({ status: 'DRAFT' })).toContain('non publié');

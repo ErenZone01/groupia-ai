@@ -1,8 +1,10 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CampaignPage, CampaignSummary } from '../../api/generated/models';
 import { GroupiaApi } from '../../api/groupia-api';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { apiMessage } from '../../core/http/api-error';
 import { Badge } from '../../shared/ui/badge';
 import { Button } from '../../shared/ui/button';
@@ -13,13 +15,16 @@ import { statusLabel } from '../../shared/utils/display';
 
 @Component({
   selector: 'g-groupages-page',
-  imports: [RouterLink, Badge, Button, Icon, Skeleton, EmptyState],
+  imports: [RouterLink, FormsModule, Badge, Button, Icon, Skeleton, EmptyState],
   templateUrl: './groupages.page.html',
   styleUrl: './groupages.page.scss',
 })
 export class GroupagesPage {
   private readonly api = inject(GroupiaApi);
   readonly context = inject(BoutiqueContextService);
+  private readonly auth = inject(AuthService);
+  readonly status = signal('');
+  readonly statuses = ['DRAFT', 'OPEN', 'CLOSED', 'SUPPLIER_ORDERED', 'IN_TRANSIT', 'ARRIVED', 'DISTRIBUTING', 'COMPLETED', 'CANCELLED'];
   readonly data = signal<CampaignPage | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');
@@ -28,8 +33,12 @@ export class GroupagesPage {
   private currentPage = 0;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => { ++this.request; });
     effect(() => {
       const org = this.context.selectedId();
+      this.auth.generation();
+      untracked(() => {
+      this.status.set('');
       // Never leave another organization's campaigns visible after the boutique is cleared.
       if (!org) {
         this.request++;
@@ -40,6 +49,7 @@ export class GroupagesPage {
         return;
       }
       void this.load(0, org);
+      });
     });
   }
 
@@ -51,7 +61,7 @@ export class GroupagesPage {
     this.error.set('');
     this.data.set(null);
     try {
-      const result = await this.api.campaigns(organizationId, page);
+      const result = await this.api.campaigns(organizationId, page, this.status() || undefined);
       if (seq === this.request && this.context.selectedId() === organizationId)
         this.data.set(result);
     } catch (e) {
@@ -61,6 +71,12 @@ export class GroupagesPage {
       if (seq === this.request && this.context.selectedId() === organizationId)
         this.loading.set(false);
     }
+  }
+
+  filter(value: string) {
+    if (value && !this.statuses.includes(value)) return;
+    this.status.set(value);
+    void this.load(0);
   }
 
   statusTone(group: CampaignSummary): 'positive' | 'warning' | 'neutral' | 'info' {

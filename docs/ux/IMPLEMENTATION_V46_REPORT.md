@@ -18,6 +18,23 @@ Commits publiés :
 
 Commits supplémentaires publiés : `68025435370064547adeeb28932ba0dd454a220e` — accueil unifié, fiches produit publiques, politique e-mail et récapitulatif/paiement hébergé groupage ; `b912eae5e2ca792b33dbf157e35361bd325453c0` — checkout direct hébergé et correction CI. Les trois jobs CI de b912eae5 sont verts (run 47086542412).
 
+Dernier checkpoint publié : **defc83f1e01c94ac5862ea3484a2028d2dc0dc3c** — vente directe par produit, publication atomique et idempotente, archivage et galerie. Même branche/PR109, toujours en brouillon.
+
+## Reprise prioritaire — 4 décembre 2026
+
+Les modifications Groupages et Finances ci-dessous sont locales, après `defc83f1`, non encore publiées. Les checkpoints antérieurs restent des preuves historiques, pas une validation du diff actuel.
+
+- Groupages : Suivi/Dossier, neuf statuts, anciens liens, recherche globale du sélecteur, filtre serveur de liste, projection catalogue/médias en une réponse, protection des réponses tardives boutique/session. **66 tests backend réussis** (`.v46-groupage-contract-backend.log`). **592 tests Angular réussis** avant le lot Finances. Navigateur : 69/70 (`.v46-groupage-final-e2e.log`) ; dernière fixture fournisseur encore branchée sur l’ancien média, corrigée ensuite et en cours de relance. Captures réellement rendues et inspectées : `evidence/groupage-suivi-mobile-dark.png`, `evidence/groupage-suivi-desktop-light.png`.
+- Finances : refonte locale Aperçu/Encaissements/Retraits, détail des sources repliable, réserves/écarts séparés, limites SasPay issues de `payoutPolicy`, frais/net/expiration réelle du devis, moyens de retrait configurés et vérification encore disponible lorsque l’envoi est fermé. Clé et marqueur de demande incertaine conservés en session avant envoi ; absence de stockage empêche l’envoi ; seule une résolution serveur permet de débloquer la source.
+- Backend `payoutPolicy` : **77 tests ciblés réussis** (`.v46-payout-policy-backend.log`), dont limites pilote/générales, même budget journalier que la réservation, Modulith et OpenAPI. Client généré actualisé le 4 décembre. Aucun plafond ni flag LIVE augmenté. Voir `Backend/docs/architecture-merchant-payout-policy.md`.
+- Angular : première passe Finances **595 tests réussis** et lint réussi. Relance après derniers garde-fous : session **47251**, journaux `.v46-finance-final-{lint,unit}.log`, puis `.v46-finance-e2e.log`. Ne pas modifier Angular pendant la phase navigateur.
+- Suite backend complète : session **43251**, `.v46-finance-full-backend-test.log`, puis `verify` conditionnel dans `.v46-finance-full-backend-verify.log`. **Pas encore de verdict complet.** La passe intermédiaire Groupages du 3 décembre a été interrompue pour intégrer le contrat Finances avant validation finale ; elle ne remplace pas cette suite.
+- Revue automatique indisponible le 3 décembre en fin de session (quota) : régénération non exécutée à cet instant, reprise avec succès le 4 décembre. Le refus distinct du scan Gitleaks local reste inchangé.
+
+À 02:41 UTC : **595 tests Angular, lint et les 35 scénarios navigateur ciblés réussis** (`.v46-finance-final-unit.log`, `.v46-finance-final-lint.log`, `.v46-finance-e2e.log`). La fixture fournisseur corrigée passe. Les captures Finances mobile sombre et ordinateur clair ont été inspectées et conservées sous `evidence/finances-mobile-dark.png` et `evidence/finances-desktop-light.png`. Build production réussi pendant cette suite (avertissements CSS existants, seuils non augmentés). Suite backend complète toujours en cours, pas de verdict annoncé.
+
+Prochaines actions : terminer la suite backend, publier ce checkpoint dans la même branche/PR109, puis poursuivre abonnement/auth/paramètres/statistiques, parcours réels backend local, Firefox/WebKit et CI complète. Le wizard conserve un risque de création ambiguë après perte de la toute première réponse ; traiter la reprise sans créer de doublon. Ne pas marquer la mission terminée.
+
 ## Matrice de couverture
 
 | Lot | Implémentation actuelle | Travail obligatoire restant |
@@ -27,9 +44,9 @@ Commits supplémentaires publiés : `68025435370064547adeeb28932ba0dd454a220e` �
 | Statistiques | Écran existant branché sur analytics/business, thème partagé | Comparaison visuelle V4.6 et finalisation |
 | Catalogue | Recherche/tri/pagination globaux, variantes incluses sans N+1, options/pastilles/combinaisons/exclusions, édition/désactivation versionnées | Validation navigateur en cours ; rapprochement visuel des fiches détaillées ; vérifier toutes les interactions et limites |
 | Vente directe | Lot local : regroupement produit, statuts de publication séparés du stock, archivage/restauration versionnés, lot atomique idempotent, prix commun ajustable et stock explicite, catalogue recherché côté serveur sans N+1 | Validation navigateur et suites backend complètes en cours ; publication du checkpoint après validation |
-| Groupages | Parcours métier existants conservés | Refonte complète du wizard et de Suivi/Dossier, neuf états et opérations annexes |
+| Groupages | Suivi/Dossier, neuf états, sections historiques, filtres serveur, projection produit/médias, recherche globale des variantes et changements de contexte protégés | Recette finale ; reprise robuste du wizard après création ambiguë |
 | Commandes | Projection serveur unifiée type+ID, recherche/filtres/pagination globaux, indicateurs financiers canoniques distincts, liste Angular, retours aux filtres, détail direct en un clic ; anciennes routes conservées | Rapprocher les détails de la maquette ; accueil désormais synchronisé |
-| Finances | Garde-fous et API existants conservés | Refonte complète avec sources éligibles, devis, frais, net, historique, réserves et statuts incertains |
+| Finances | Lot local Aperçu/Encaissements/Retraits, sources, devis, limites réelles, frais/net, réserves, historique et reprise persistée | Validation navigateur en cours et suite backend complète |
 | Public / panier / checkout | Produits regroupés par productId, fiches avec options progressives et quantités ; récapitulatif serveur et politique e-mail ; confirmation hébergée SasPay directe et groupage, reprise privée, clés persistées | Harmonisation livraison/GPS/manuel et validation navigateur avec backend réel |
 | Retour / suivi / récupération | Parcours existants conservés | Vérification de la preuve serveur, polling borné, reprise et OTP selon V4.6 |
 | Auth / boutique / profil / aide | Parcours existants conservés, thème partagé | Refonte complète et validations réelles, profil lecture seule quand non modifiable |
@@ -144,6 +161,8 @@ Ces tentatives ne constituent pas des validations complètes réussies.
 
 ### GitHub Actions
 
+Run `47141874853` sur **defc83f1** : sécurité réussie ; backend échoué sur l’assertion de migration DirectStockMigrationTests ; frontend **426/427**, le scénario mobile d’archivage filtrait avant confirmation serveur et retrouvait la carte repliée. Correctifs locaux : assertions explicites des quatre nouvelles colonnes, attente de confirmation avant filtrage et ouverture de la carte si nécessaire. Les 18 tests backend ciblés corrigés passent. Ne pas déclarer ce SHA vert.
+
 Run `47086542412` sur **b912eae5e2ca792b33dbf157e35361bd325453c0** : **sécurité, backend et frontend tous réussis**, y compris verify, audit, lint, unitaires, build et suite Chromium complète. Vérifié par API des trois jobs. Ce commit publie le checkout direct hébergé et corrige les huit attentes d’URL du run précédent.
 
 ### Lot marchand direct en cours (3 décembre)
@@ -178,6 +197,12 @@ Ne pas prétendre que toute la PR est verte avant vérification du prochain comm
 - Les screenshots historiques de tests dans `Frontend/docs/product-ux-v2/captures/` sont **suivis par Git** et ont été régénérés par la suite ; sauvegarder les preuves choisies puis ne conserver que les modifications intentionnelles.
 - Les tickets #96, #84, #98 ont été consultés ; actualisation factuelle à effectuer après validation.
 
+## Groupages — lot local du 3 décembre
+
+Deux espaces Suivi/Dossier : actions principales fondées sur les neuf statuts réels, accès maintenu aux offres, commandes, fournisseur, transport, remises, finances, bilan et informations selon les règles existantes ; anciens liens de section conservés. Confirmation de clôture de collecte distincte de la terminaison définitive. Le store et les pages invalident les réponses tardives après changement de boutique/session ; deux tests unitaires dédiés. Le wizard conserve ses quatre étapes et ses règles de transport ; ses saisies sont réinitialisées au changement de contexte. Recherche de variantes sur tout le catalogue actif via l’endpoint global.
+
+Contrat backend local en cours : OfferView expose identité produit, SKU, données catalogue et médias prêts en lectures groupées ; aucun prix commercial ni historique de commande n’est réécrit. Test d’intégration vérifie la conservation du prix et de l’identité après archivage catalogue. Validation et branchement Angular à terminer. Restent également le rapprochement visuel final, les filtres globaux de liste et la robustesse de création/reprise du wizard.
+
 ## Garde-fous
 
 Aucun paiement ou retrait réel, déploiement production, fusion automatique ou modification du .env.
@@ -186,12 +211,12 @@ Le scan local Gitleaks a été refusé par la revue automatique : montage de tou
 Les gates LIVE, réserves, preuves de paiement, arrondis et historiques financiers restent sous contrôle serveur.
 Le refus d’ouverture file:// du prototype par le navigateur intégré a été respecté : source intégrale et captures locales examinées, pas de contournement.
 
-## Reprise précise
+## Historique de reprise au 3 décembre (supplanté par la reprise prioritaire ci-dessus)
 
 1. Lire ce rapport, `git status` et les diff. Rester sur la branche et la PR indiquées.
 2. Les relances catalogue (59/59), Angular (567), lint et statistiques directes sont terminées. **Ne plus modifier les sources Angular pendant une suite navigateur**, car le reload/overlay invalide ses résultats.
 3. Captures des options, de la liste catalogue et de l’accueil réellement rendus dans Chromium inspectées ; preuves sélectionnées sous docs/ux/evidence.
-4. Dernier commit publié **b912eae5e2ca792b33dbf157e35361bd325453c0**, même branche/PR109 en brouillon. CI complète verte (47086542412). Lot marchand direct local non commité : migration 068, DirectStorefrontService/Controller, tests intégration, OpenAPI régénéré, DirectSalesPage/Api, nouveau DirectBatchPublisher, galerie directe complète, E2E direct-merchant-v46. Tests : 30 backend ciblés réussis puis ajout isolation inter-boutique ; **589 Angular (62 fichiers) et lint réussis**. Sessions actives au 3 décembre 15:30 UTC : 66930 = mvnw test puis verify complets (.v46-direct-merchant-backend-{test,verify}.log), Suites navigateur terminées : 11/11 dans .v46-direct-merchant-final-e2e.log puis 5/5 dans .v46-direct-merchant-compact-e2e.log ; 589 Angular, lint/build réussis. Captures finales inspectées. Le lot marchand direct est prêt pour checkpoint ; backend complet reste en cours. Ne pas éditer Java pendant les suites complètes ni Angular pendant Chromium. Première relance interrompue par quota de revue automatique, désormais résolu après 15:20 ; aucun contournement. Après validations, inspecter les captures, publier le checkpoint puis poursuivre groupages, finances, auth/abonnements et tous les lots restants. Le scan local Gitleaks reste non exécuté après refus antérieur ; CI sécurité b912eae5 réussie.
+4. Dernier commit publié **defc83f1e01c94ac5862ea3484a2028d2dc0dc3c**, même branche/PR109 en brouillon. CI run 47141874853 : sécurité réussie ; backend échoué sur DirectStockMigrationTests (comparaison historique ignorant les quatre colonnes ajoutées) ; frontend 426/427, attente trop rapide de l’archivage avant filtrage. Les deux correctifs sont locaux. Correctif migration : **18 tests backend réussis** dans .v46-direct-migration-fix.log. La suite complète précédente a été interrompue après cet échec (session 66930 terminée ; verify non lancé), elle doit être rejouée après les changements backend. Le lot groupages local introduit Suivi/Dossier, préservation des anciens liens ?tab=, invalidation de mutations après changement de boutique/session, remise à zéro du wizard, recherche catalogue globale. **591 tests Angular et lint réussis**. Premier navigateur bloqué par budget CSS 8 Ko ; styles devenus inutilisés supprimés sans augmenter le budget. Au 3 décembre 20:30 UTC : session **29912**, 83 scénarios navigateur dans .v46-groupage-e2e-retest.log ; ne pas éditer Angular pendant cette suite. Session **86830**, GroupingIntegrationTests/Modularity/OpenAPI dans .v46-groupage-contract-backend.log, nouveau OfferView enrichi productId/sku/catalog/images ; pas encore de client généré ni branchement frontend de ces champs. Attendre fin des deux suites, corriger leurs résultats, régénérer OpenAPI et remplacer le scan allProducts du détail par cette projection. Puis relancer les validations concernées, publier les correctifs et continuer tous les autres lots. Firefox/WebKit installés mais non exécutés. Revue automatique quota temporairement indisponible pendant la première relance du matin, résolue ; Gitleaks local refusé antérieurement reste non exécuté.
 5. Poursuivre sans arrêt les commandes unifiées, vente directe, groupages, finances, public/checkout et tous les autres lots. Ne pas conclure après le catalogue.
 6. Avant livraison : mvnw.cmd test + verify, Angular unit/lint/build, E2E complets, navigateurs, contrôle migrations/secrets et toutes les Actions sur le dernier SHA.
 7. Fournir le rapport final uniquement en distinguant réalisé, testé, écart et prérequis externe.

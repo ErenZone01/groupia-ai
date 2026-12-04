@@ -45,9 +45,10 @@ for (const [width, theme] of [
     await page.screenshot({ path: `artifacts/wizard-${width}-${theme}.png`, fullPage: true });
     await page.getByRole('button', { name: 'Publier le groupage', exact: true }).click();
     await expect(
-      page.getByRole('region', { name: 'Partager le groupage' }),
+      page.getByRole('button', { name: 'Partager', exact: true }),
     ).toBeVisible();
     expect(state.groups[0].version).toBe(99);
+    await page.getByText('Aperçu et lien public', { exact: true }).click();
     const publicLink = page.getByRole('link', { name: 'Voir comme une cliente' });
     await expect(publicLink).toHaveAttribute('href', '/public/groupages/' + publicId);
     await publicLink.click();
@@ -145,7 +146,7 @@ test('conflit de version actualise sans republier automatiquement', async ({ pag
   await expect(page.getByRole('alert')).toContainText('actualisé');
   expect(state.calls.filter((c) => c.path.endsWith('/open'))).toHaveLength(1);
   await page.getByRole('button', { name: 'Publier le groupage', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Partager le groupage' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Partager', exact: true })).toBeVisible();
 });
 test('page non commandable et variante désactivée', async ({ page }) => {
   await mockApi(page, { orderable: false, status: 'CLOSED' });
@@ -185,6 +186,7 @@ test('brouillon puis ajout depuis le détail, prix et fermeture versionnés', as
   const state = await mockApi(page);
   state.groups[0].offers = [];
   await page.goto('/app/groupages/' + groupId);
+  await page.getByRole('tab', { name: 'Dossier', exact: true }).click();
   await page.getByRole('tab', { name: 'Offres', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Aucune offre' })).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter une offre', exact: true }).click();
@@ -196,8 +198,10 @@ test('brouillon puis ajout depuis le détail, prix et fermeture versionnés', as
   await page.getByLabel('Prix dans ce groupage (F CFA)').fill('6000');
   await page.getByRole('button', { name: 'Enregistrer le prix', exact: true }).click();
   expect(state.groups[0].offers?.[0]?.unitPrice).toBe(6000);
+  await page.getByRole('tab', { name: 'Suivi', exact: true }).click();
   await page.getByRole('button', { name: 'Publier le groupage', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Partager le groupage' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Partager', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Dossier', exact: true }).click();
   await page.getByRole('tab', { name: 'Commandes', exact: true }).click();
   await page.getByRole('button', { name: 'Fermer les commandes', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();

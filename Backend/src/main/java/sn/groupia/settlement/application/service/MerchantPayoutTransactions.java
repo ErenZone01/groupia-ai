@@ -90,6 +90,43 @@ public class MerchantPayoutTransactions {
         return "SASPAY".equals(provider.name()) ? provider.verificationEnabled() : available();
     }
 
+    @Transactional(readOnly = true)
+    public sn.groupia.settlement.api.dto.PayoutPolicyView payoutPolicy(UUID org) {
+        // Same configured limits as requireSaspayPilot; never turns a provider or LIVE gate on.
+        String mode = "DISABLED";
+        BigDecimal maximum = BigDecimal.ZERO, remaining = null;
+        if (available() && !store.hasResolutionIncident(org)) {
+            if (!"SASPAY".equals(provider.name())) {
+                mode = "EXTERNAL";
+                maximum = null; // Legacy provider pays the eligible source balance.
+            } else if (saspayGeneralPayoutsEnabled && validGeneralRiskLimits()) {
+                mode = "GENERAL";
+                maximum = saspayPayoutGeneralMaxXof;
+                remaining =
+                        saspayPayoutGeneralDailyMaxXof
+                                .subtract(dailyCommitted(org, null))
+                                .max(BigDecimal.ZERO);
+            } else if (!saspayGeneralPayoutsEnabled
+                    && saspayPayoutPilotEnabled
+                    && org.toString().equals(saspayPayoutPilotOrganizationId)
+                    && saspayPayoutPilotMaxXof != null
+                    && saspayPayoutPilotMaxXof.signum() > 0
+                    && saspayPayoutPilotMaxXof.compareTo(new BigDecimal("1000")) <= 0) {
+                mode = "PILOT";
+                maximum = saspayPayoutPilotMaxXof;
+            }
+        }
+        return new sn.groupia.settlement.api.dto.PayoutPolicyView(
+                mode,
+                "XOF",
+                maximum,
+                remaining,
+                !"DISABLED".equals(mode) && directPayoutsEnabled,
+                verificationAvailable(),
+                provider.supportedMethods(),
+                now());
+    }
+
     void requireLivePilotTarget(UUID directOrderId, String payoutMethod) {
         if (!"SASPAY".equals(provider.name())
                 || saspayGeneralPayoutsEnabled
@@ -165,6 +202,17 @@ public class MerchantPayoutTransactions {
     void requireGeneralDailyAllowance(UUID org, BigDecimal gross, UUID currentPayoutId) {
         if (!"SASPAY".equals(provider.name()) || !saspayGeneralPayoutsEnabled) return;
         requireSaspayPilot(org, gross);
+        if (dailyCommitted(org, currentPayoutId)
+                        .add(gross)
+                        .compareTo(saspayPayoutGeneralDailyMaxXof)
+                > 0)
+            throw error(
+                    409,
+                    "SASPAY_PAYOUT_PRODUCTION_DAILY_LIMIT",
+                    "Plafond journalier atteint pour cette boutique.");
+    }
+
+    private BigDecimal dailyCommitted(UUID org, UUID currentPayoutId) {
         var day = now().atZone(java.time.ZoneOffset.UTC).toLocalDate();
         BigDecimal committed = BigDecimal.ZERO;
         for (var payout : store.payouts(org)) {
@@ -181,11 +229,7 @@ public class MerchantPayoutTransactions {
                         "Historique de retraits incohérent.");
             committed = committed.add(payout.amount());
         }
-        if (committed.add(gross).compareTo(saspayPayoutGeneralDailyMaxXof) > 0)
-            throw error(
-                    409,
-                    "SASPAY_PAYOUT_PRODUCTION_DAILY_LIMIT",
-                    "Plafond journalier atteint pour cette boutique.");
+        return committed;
     }
 
     void checkPilotUsage(UUID org) {

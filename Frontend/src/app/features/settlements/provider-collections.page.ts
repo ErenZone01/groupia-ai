@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -51,6 +51,7 @@ import {
   `,
 })
 export class ProviderCollectionsPage {
+  readonly embedded = input(false);
   private readonly api = inject(ProviderCollectionsApi);
   private readonly auth = inject(AuthService);
   private readonly context = inject(BoutiqueContextService);

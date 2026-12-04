@@ -93,4 +93,30 @@ describe('GroupageStore : mutations serveur', () => {
     await assertion;
     expect(store.current()?.status).toBe('DRAFT');
   });
+  it('ignore une mutation tardive après changement de boutique sans repeupler le dossier', async () => {
+    await create();
+    const pending = store.open('shop');
+    const assertion = expect(pending).rejects.toThrow('La boutique ou la session a changé.');
+    const old = http.expectOne(base + '/group/open');
+    store.reset();
+    const load = store.load('other-shop', 'other-group');
+    http.expectOne('/api/organizations/other-shop/grouping-campaigns/other-group')
+      .flush({ id: 'other-group', organizationId: 'other-shop', version: 2, status: 'DRAFT' });
+    await load;
+    old.flush({ id: 'group', organizationId: 'shop', version: 99, status: 'OPEN' });
+    await assertion;
+    expect(store.current()?.id).toBe('other-group');
+    expect(store.busy()).toBe(false);
+  });
+  it('ne recharge pas le dossier quitté lorsqu’une ancienne mutation échoue', async () => {
+    await create();
+    const pending = store.open('shop');
+    const assertion = expect(pending).rejects.toMatchObject({status: 409});
+    const old = http.expectOne(base + '/group/open');
+    store.reset();
+    old.flush({ code: 'GROUPING_CAMPAIGN_VERSION_CONFLICT' }, {status: 409, statusText: 'Conflict'});
+    await assertion;
+    http.expectNone(base + '/group');
+    expect(store.current()).toBeNull();
+  });
 });

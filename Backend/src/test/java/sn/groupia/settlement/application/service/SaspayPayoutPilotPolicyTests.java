@@ -18,12 +18,14 @@ class SaspayPayoutPilotPolicyTests {
     private final UUID pilotOrganization = UUID.randomUUID();
     private MerchantPayoutTransactions transactions;
     private MerchantFinanceStore store;
+    private MerchantPayoutProvider provider;
 
     @BeforeEach
     void setup() {
         store = mock(MerchantFinanceStore.class);
-        var provider = mock(MerchantPayoutProvider.class);
+        provider = mock(MerchantPayoutProvider.class);
         when(provider.name()).thenReturn("SASPAY");
+        when(provider.supportedMethods()).thenReturn(List.of("WAVE"));
         transactions =
                 new MerchantPayoutTransactions(
                         store,
@@ -45,6 +47,48 @@ class SaspayPayoutPilotPolicyTests {
         ReflectionTestUtils.setField(transactions, "saspayPayoutPilotOrganizationId", organization);
         ReflectionTestUtils.setField(
                 transactions, "saspayPayoutPilotMaxXof", new BigDecimal(maximum));
+    }
+
+    @Test
+    void publishedLimitsRemainClosedUntilProviderAndOrganizationAreAuthorized() {
+        configure(true, pilotOrganization.toString(), "750");
+        assertThat(transactions.payoutPolicy(pilotOrganization).mode()).isEqualTo("DISABLED");
+        when(provider.enabled()).thenReturn(true);
+        var policy = transactions.payoutPolicy(pilotOrganization);
+        assertThat(policy.mode()).isEqualTo("PILOT");
+        assertThat(policy.maximumPerRequest()).isEqualByComparingTo("750");
+        assertThat(policy.methods()).containsExactly("WAVE");
+        assertThat(transactions.payoutPolicy(UUID.randomUUID()).maximumPerRequest()).isZero();
+        when(store.hasResolutionIncident(pilotOrganization)).thenReturn(true);
+        assertThat(transactions.payoutPolicy(pilotOrganization).mode()).isEqualTo("DISABLED");
+    }
+
+    @Test
+    void publishedGeneralBudgetUsesTheSameDailyAccountingAsReservation() {
+        when(provider.enabled()).thenReturn(true);
+        ReflectionTestUtils.setField(transactions, "saspayGeneralPayoutsEnabled", true);
+        ReflectionTestUtils.setField(
+                transactions, "saspayPayoutGeneralMaxXof", new BigDecimal("3000"));
+        ReflectionTestUtils.setField(
+                transactions, "saspayPayoutGeneralDailyMaxXof", new BigDecimal("5000"));
+        var prior = mock(MerchantPayout.class);
+        when(prior.id()).thenReturn(UUID.randomUUID());
+        when(prior.provider()).thenReturn("SASPAY");
+        when(prior.requestedAt()).thenReturn(java.time.Instant.parse("2026-11-18T11:00:00Z"));
+        when(prior.amount()).thenReturn(new BigDecimal("4200"));
+        when(store.payouts(pilotOrganization)).thenReturn(List.of(prior));
+        var policy = transactions.payoutPolicy(pilotOrganization);
+        assertThat(policy.mode()).isEqualTo("GENERAL");
+        assertThat(policy.maximumPerRequest()).isEqualByComparingTo("3000");
+        assertThat(policy.remainingDailyAllowance()).isEqualByComparingTo("800");
+        transactions.requireGeneralDailyAllowance(pilotOrganization, new BigDecimal("800"), null);
+        assertThatThrownBy(
+                        () ->
+                                transactions.requireGeneralDailyAllowance(
+                                        pilotOrganization, new BigDecimal("801"), null))
+                .hasMessageContaining("Plafond journalier");
+        verify(provider, never()).initiate(any());
+        verify(provider, never()).payoutFeeQuote(any(), any());
     }
 
     @Test

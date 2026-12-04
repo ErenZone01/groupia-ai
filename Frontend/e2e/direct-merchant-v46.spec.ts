@@ -70,8 +70,10 @@ for (const theme of ['light', 'dark']) {
     await offers.getByText('Gérer cette option', { exact: true }).first().click();
     await offers.getByRole('button', { name: 'Archiver', exact: true }).first().click();
     await page.getByRole('button', { name: 'Confirmer l’archivage' }).click();
+    await expect(page.getByText('Offre archivée. Les commandes et réservations sont conservées.', { exact: true })).toBeVisible();
     await page.getByLabel('État des offres').selectOption('ARCHIVED');
     await expect(offers.locator('article')).toHaveCount(1);
+    if (await offers.getAttribute('open') === null) await offers.locator('summary.product-summary').click();
     await expect(offers.getByText('Archivée', { exact: true })).toBeVisible();
     await expect(offers.getByText('4 disponible(s)', { exact: true })).toBeVisible();
     await noOverflow(page);

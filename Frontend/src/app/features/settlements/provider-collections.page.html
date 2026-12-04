@@ -1,3 +1,4 @@
+@if (!embedded()) {
 <div class="page-heading">
   <div>
     <p class="eyebrow">Finances de la boutique</p>
@@ -7,6 +8,9 @@
     Actualiser les encaissements
   </button>
 </div>
+} @else {
+  <button gButton variant="secondary" [disabled]="loading() || busy()" (click)="load()">Actualiser les encaissements</button>
+}
 <p>Ventes directes et groupages. Les abonnements sont comptabilisés séparément.</p>
 @if (overview(); as totals) {
   <section class="collection-summary" aria-label="Récapitulatif des encaissements">
@@ -35,7 +39,7 @@
     }
   </section>
 }
-<p><a routerLink="/app/versements">Versements et disponibilité des fonds de vente directe et de groupage</a></p>
+@if (!embedded()) { <p><a routerLink="/app/versements">Versements et disponibilité des fonds de vente directe et de groupage</a></p> }
 <p>
   Chaque compte fournisseur reste distinct. Ces encaissements ne constituent pas à eux seuls un
   solde disponible au retrait.

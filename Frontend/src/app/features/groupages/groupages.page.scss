@@ -1,4 +1,6 @@
 :host { display:block; min-width:0; }
+.groupage-filters { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px; font-size:13px; }
+.groupage-filters select { min-height:44px; max-width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); color:var(--text); }
 h1,h2,h3,p { overflow-wrap:anywhere; }
 .groupages-header {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;

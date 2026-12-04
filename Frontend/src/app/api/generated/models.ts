@@ -145,6 +145,7 @@ export type { PaymentTarget } from './models/payment-target';
 export type { PayoutAdministrativeDecision } from './models/payout-administrative-decision';
 export type { PayoutDestinationView } from './models/payout-destination-view';
 export type { PayoutFeeQuoteView } from './models/payout-fee-quote-view';
+export type { PayoutPolicyView } from './models/payout-policy-view';
 export type { PayoutRecoveryRequest } from './models/payout-recovery-request';
 export type { PayoutRequest } from './models/payout-request';
 export type { PhoneInput } from './models/phone-input';

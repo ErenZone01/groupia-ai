@@ -19,7 +19,66 @@ public record MerchantBalance(
         boolean providerAvailable,
         List<CampaignSettlement> campaigns,
         List<DirectSettlement> directOrders,
-        String payoutFeePolicy) {
+        String payoutFeePolicy,
+        PayoutPolicyView payoutPolicy) {
+    public MerchantBalance(
+            String currency,
+            BigDecimal grossMerchantCollections,
+            BigDecimal platformFees,
+            BigDecimal platformFundedRefunds,
+            BigDecimal merchantPayouts,
+            BigDecimal collectedBalance,
+            BigDecimal eligibleBalance,
+            BigDecimal reservedForPayout,
+            BigDecimal availableForPayout,
+            BigDecimal deficit,
+            boolean canManageSettlements,
+            boolean canManageDestination,
+            boolean providerAvailable,
+            List<CampaignSettlement> campaigns,
+            List<DirectSettlement> directOrders,
+            String payoutFeePolicy) {
+        this(
+                currency,
+                grossMerchantCollections,
+                platformFees,
+                platformFundedRefunds,
+                merchantPayouts,
+                collectedBalance,
+                eligibleBalance,
+                reservedForPayout,
+                availableForPayout,
+                deficit,
+                canManageSettlements,
+                canManageDestination,
+                providerAvailable,
+                campaigns,
+                directOrders,
+                payoutFeePolicy,
+                null);
+    }
+
+    public MerchantBalance withPolicy(PayoutPolicyView policy) {
+        return new MerchantBalance(
+                currency,
+                grossMerchantCollections,
+                platformFees,
+                platformFundedRefunds,
+                merchantPayouts,
+                collectedBalance,
+                eligibleBalance,
+                reservedForPayout,
+                availableForPayout,
+                deficit,
+                canManageSettlements,
+                canManageDestination,
+                providerAvailable,
+                campaigns,
+                directOrders,
+                payoutFeePolicy,
+                policy);
+    }
+
     public MerchantBalance(
             String currency,
             BigDecimal grossMerchantCollections,

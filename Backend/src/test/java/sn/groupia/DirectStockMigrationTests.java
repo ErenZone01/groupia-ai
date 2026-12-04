@@ -82,6 +82,11 @@ class DirectStockMigrationTests {
                 assertThat(row.remove("stock_limit")).isNull();
                 assertThat(row.remove("stock_committed")).isEqualTo(0L);
                 assertThat(row.remove("stock_version")).isEqualTo(0L);
+                // 068 adds lifecycle metadata without changing the historical offer or its stock.
+                assertThat(row.remove("was_published")).isEqualTo(true);
+                assertThat(row.remove("archived")).isEqualTo(false);
+                assertThat(row.remove("creation_request_id")).isNull();
+                assertThat(row.remove("creation_request_fingerprint")).isNull();
             }
             assertThat(migrated).isEqualTo(offers);
             assertThat(j.queryForList("select * from payments order by id")).isEqualTo(payments);

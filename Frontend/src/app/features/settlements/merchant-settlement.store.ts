@@ -1,4 +1,5 @@
 import { effect, inject, Injectable, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { MerchantSettlementControllerService } from '../../api/generated/services';
@@ -44,6 +45,7 @@ type UnifiedBalance = MerchantBalance & {
 type UnifiedPayout = MerchantPayoutView & { directOrderId?: string | null };
 @Injectable()
 export class MerchantSettlementStore {
+  private readonly window = inject(DOCUMENT).defaultView;
   private readonly api = inject(MerchantSettlementControllerService);
   private readonly http = inject(HttpClient);
   readonly balance = signal<MerchantBalance | null>(null);
@@ -63,6 +65,7 @@ export class MerchantSettlementStore {
   private org = '';
   private generation = 0;
   private readonly keys = new Map<string, string>();
+  private recoveryUnavailable = false;
   constructor() {
     effect(() => {
       const session = this.auth.generation();
@@ -84,6 +87,7 @@ export class MerchantSettlementStore {
     this.loading.set(false);
     this.busy.set(false);
     this.error.set('');
+    this.keys.clear(); this.uncertain.clear(); this.recoveryUnavailable = false;
   }
   private current(org: string, context: number, session: number) {
     return (
@@ -98,6 +102,7 @@ export class MerchantSettlementStore {
     if (this.session !== this.auth.generation()) this.clear();
     const generation = ++this.generation;
     if (org !== this.org) {
+      this.recoveryUnavailable = false;
       this.contextGeneration++;
       this.operation++;
       this.busy.set(false);
@@ -110,6 +115,7 @@ export class MerchantSettlementStore {
       this.error.set('');
     }
     this.org = org;
+    this.restorePending();
     const context = this.contextGeneration,
       session = this.session;
     this.loading.set(true);
@@ -145,6 +151,7 @@ export class MerchantSettlementStore {
           this.keys.delete(scope);
         }
       }
+      this.persistPending();
     } catch (e) {
       if (generation === this.generation && this.current(org, context, session)) {
         this.error.set(apiMessage(e));
@@ -202,6 +209,61 @@ export class MerchantSettlementStore {
     return (this.balance() as UnifiedBalance | null)?.payoutFeePolicy === 'DEDUCTED';
   }
 
+  maximumAmount(available: number) {
+    if (!Number.isSafeInteger(available) || available <= 0) return 0;
+    if (!this.deductedFees) return available;
+    const policy = this.balance()?.payoutPolicy;
+    if (!policy || !['PILOT', 'GENERAL'].includes(policy.mode ?? '') || policy.currency !== 'XOF'
+      || !Number.isSafeInteger(policy.maximumPerRequest) || policy.maximumPerRequest! <= 0) return 0;
+    const daily = policy.remainingDailyAllowance;
+    if (policy.mode === 'GENERAL' && (!Number.isSafeInteger(daily) || daily! < 0)) return 0;
+    return Math.min(available, policy.maximumPerRequest!, daily ?? available);
+  }
+  payoutMethods() { return this.balance()?.payoutPolicy?.methods ?? (this.deductedFees ? [] : ['WAVE', 'ORANGE_MONEY']); }
+  verificationAvailable() { return this.balance()?.payoutPolicy?.verificationAvailable ?? this.balance()?.providerAvailable ?? false; }
+  blocked(targetId: string, direct = false) {
+    return this.recoveryUnavailable || this.uncertain.has(this.org + ':' + (direct ? 'direct:' : '') + targetId)
+      || this.history().some((p) => (direct ? (p as UnifiedPayout).directOrderId === targetId : p.campaignId === targetId)
+        && (p.reconciliationRequired || ['CREATED', 'PENDING', 'REVIEW_REQUIRED'].includes(p.status ?? '')))
+      || (direct && this.balance()?.payoutPolicy?.directPayoutsEnabled === false);
+  }
+  private storageKey() {
+    const session = this.auth.commandScope?.();
+    return session && this.org ? `groupia.payout-pending:${session}:${this.org}` : null;
+  }
+  private restorePending() {
+    const key = this.storageKey();
+    if (!key) return;
+    try {
+      const raw = this.window?.sessionStorage.getItem(key);
+      if (!raw) return;
+      const entries: unknown = JSON.parse(raw);
+      if (!Array.isArray(entries)) throw new Error('Invalid pending payouts');
+      for (const entry of entries) {
+        if (!entry || typeof entry.scope !== 'string' || !entry.scope.startsWith(this.org + ':')
+          || typeof entry.key !== 'string' || !Array.isArray(entry.previous)
+          || !entry.previous.every((id: unknown) => typeof id === 'string')) throw new Error('Invalid pending payout');
+        this.keys.set(entry.scope, entry.key);
+        this.uncertain.set(entry.scope, new Set(entry.previous));
+      }
+    } catch {
+      this.error.set('La reprise des retraits est indisponible. Vérifiez l’historique avant toute nouvelle demande.');
+      this.recoveryUnavailable = true;
+    }
+  }
+  private persistPending() {
+    if (this.recoveryUnavailable) return false;
+    const key = this.storageKey();
+    if (!key) return true;
+    try {
+      const entries = [...this.uncertain].filter(([scope]) => scope.startsWith(this.org + ':'))
+        .map(([scope, previous]) => ({ scope, key: this.keys.get(scope), previous: [...previous] }));
+      if (entries.length) this.window?.sessionStorage.setItem(key, JSON.stringify(entries));
+      else this.window?.sessionStorage.removeItem(key);
+      return !!this.window;
+    } catch { return false; }
+  }
+
   discardQuote() {
     this.quote.set(null);
     this.quotedTarget = null;
@@ -214,6 +276,12 @@ export class MerchantSettlementStore {
       return false;
     }
     if (!this.deductedFees) return true;
+    const row = direct ? this.directOrders().find((r) => r.directOrderId === targetId)
+      : this.balance()?.campaigns?.find((r) => r.campaignId === targetId);
+    if (amount === undefined || amount > this.maximumAmount(row?.availableForPayout ?? 0) || this.blocked(targetId, direct)) {
+      this.error.set('Montant ou limites de retrait indisponibles. Actualisez les fonds.');
+      return false;
+    }
     const org = this.org;
     const destinationId = this.destination()?.id;
     if (!destinationId || !org || this.busy()) return false;
@@ -236,6 +304,9 @@ export class MerchantSettlementStore {
       if (!this.current(org, context, session)) return false;
       if (
         quote.feeChargeMode !== 'DEDUCTED' ||
+        !quote.quoteId || quote.currency !== 'XOF' || quote.method !== this.destination()?.method ||
+        !Number.isSafeInteger(quote.grossAmount) || !Number.isFinite(quote.providerFee) || quote.providerFee < 0 ||
+        !Number.isFinite(quote.netAmount) || !Number.isFinite(Date.parse(quote.expiresAt)) ||
         quote.destinationId !== destinationId ||
         (amount !== undefined && quote.grossAmount !== amount) ||
         !(quote.netAmount > 0) ||
@@ -290,6 +361,7 @@ export class MerchantSettlementStore {
         acceptedQuote.destinationId !== d.id ||
         !(acceptedQuote.grossAmount > 0) ||
         acceptedQuote.grossAmount > (row?.availableForPayout ?? 0) ||
+        acceptedQuote.grossAmount > this.maximumAmount(row?.availableForPayout ?? 0) ||
         Date.parse(acceptedQuote.expiresAt) <= Date.now())
     ) {
       this.error.set('Devis de retrait expiré ou modifié. Rechargez les frais avant de confirmer.');
@@ -300,13 +372,19 @@ export class MerchantSettlementStore {
       context = this.contextGeneration,
       session = this.session,
       operation = ++this.operation;
-    if (this.uncertain.has(scope)) {
+    if (this.blocked(targetId, direct)) {
       this.error.set('Versement en cours de vérification. Ne relancez pas un nouveau versement.');
       return;
     }
     const previous = new Set(this.history().flatMap((p) => (p.id ? [p.id] : [])));
     const key = this.keys.get(scope) ?? crypto.randomUUID();
     this.keys.set(scope, key);
+    this.uncertain.set(scope, previous);
+    if (!this.persistPending()) {
+      this.uncertain.delete(scope); this.keys.delete(scope);
+      this.error.set('Impossible de conserver cette demande pour une reprise sûre. Aucun retrait envoyé.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     let failure = '';
@@ -337,7 +415,9 @@ export class MerchantSettlementStore {
             .pipe(timeout(40000)),
         );
       }
-      if (response.status === 'FAILED' || response.status === 'CANCELLED') {
+      if (!this.current(org, context, session)) return;
+      if (response.status === 'FAILED' || response.status === 'CANCELLED' || response.status === 'NON_EXECUTE') {
+        this.uncertain.delete(scope);
         if (this.keys.get(scope) === key) this.keys.delete(scope);
         failure = 'Retrait refusé ou annulé. Aucun transfert confirmé. Actualisez le devis avant une nouvelle tentative.';
       } else if (response.status === 'REVIEW_REQUIRED') {
@@ -346,13 +426,16 @@ export class MerchantSettlementStore {
       } else if (response.status === 'PENDING' || response.status === 'CREATED') {
         this.uncertain.set(scope, previous);
         failure = 'Demande enregistrée ; aucun versement confirmé pour le moment. Suivez son statut.';
-      } else if (this.keys.get(scope) === key) {
+      } else if (response.status === 'SUCCEEDED' && this.keys.get(scope) === key) {
+        this.uncertain.delete(scope);
         this.keys.delete(scope);
       }
       this.quote.set(null);
       this.quotedTarget = null;
     } catch (e) {
-      if (e instanceof HttpErrorResponse && e.status >= 400 && e.status < 500) {
+      if (!this.current(org, context, session)) return;
+      if (e instanceof HttpErrorResponse && [400, 401, 403, 404, 409, 422].includes(e.status)) {
+        this.uncertain.delete(scope);
         this.keys.delete(scope);
         this.quote.set(null);
         this.quotedTarget = null;
@@ -364,6 +447,7 @@ export class MerchantSettlementStore {
       }
     } finally {
       if (this.current(org, context, session)) {
+        this.persistPending();
         await this.load(org);
         if (failure && this.current(org, context, session)) this.error.set(failure);
       }
@@ -375,7 +459,7 @@ export class MerchantSettlementStore {
       this.clear();
       return;
     }
-    if (this.busy() || !this.balance()?.canManageSettlements || !this.balance()?.providerAvailable)
+    if (this.busy() || !this.balance()?.canManageSettlements || !this.verificationAvailable())
       return;
     const org = this.org,
       context = this.contextGeneration,

@@ -24,41 +24,72 @@
         <h1 [title]="group.title">{{ group.title }}</h1>
         </div>
       </div>
-      <g-badge [tone]="displayStatusTone()">{{ statusLabel(group.status) }}</g-badge>
     </div>
     <div class="detail-meta">
       <span><g-icon name="calendar" /> @if (dakarDate(group.closesAt); as closing) { {{ closing }} } @else { Date non définie }</span>
       <span><g-icon name="box" /> {{ group.offers?.length ?? 0 }} offre(s)</span>
     </div>
-    <div class="detail-toolbar">
-      <span class="detail-next-step">{{ nextStepLabel() }}</span>
-      @if (group.status === 'DRAFT') {
-        <button gButton aria-label="Publier le groupage" [loading]="store.busy()" [disabled]="store.stale()" (click)="perform('open')">
-          <g-icon name="check" /> Publier
-        </button>
-      }
-      @if (['CLOSED','SUPPLIER_ORDERED','IN_TRANSIT','ARRIVED','DISTRIBUTING','COMPLETED'].includes(group.status ?? '')) {
-        <button gButton class="priority-action" (click)="tab.set(priorityTab())">
-          <g-icon name="arrow" /> {{ priorityLabel() }}
-        </button>
-      }
-      @if (group.status === 'OPEN' && publicUrl()) {
-        <button gButton (click)="copy()"><g-icon name="link" /> Copier le lien</button>
-      }
-    </div>
-    @if (group.status === 'OPEN' && publicUrl()) {
-      <section class="detail-share" aria-label="Partager le groupage">
-        <a [routerLink]="['/public/groupages', group.publicIdentifier]" class="public-preview" aria-label="Voir comme une cliente">
-          <g-icon name="arrow" /> Voir la page cliente
-        </a>
-        <details class="share-disclosure">
-          <summary>Afficher le lien</summary>
-          <a class="share-link" [href]="publicUrl()" [title]="publicUrl()"
-             target="_blank" rel="noopener">{{ publicUrl() }}</a>
-        </details>
-      </section>
-    }
   </header>
+  <section class="stage-summary" aria-label="Étape actuelle">
+    <div><strong>{{ statusLabel(group.status) }}</strong><span>{{ journeyIndex() >= 0 ? 'Étape ' + (journeyIndex() + 1) + ' / ' + journey.length : 'Campagne arrêtée' }}</span></div>
+    @if (journeyIndex() >= 0) {
+      <div class="stage-bars" aria-hidden="true">@for (step of journey; track step.tab; let index = $index) { <i [class.reached]="index <= journeyIndex()"></i> }</div>
+    }
+    <p>{{ nextStepLabel() }}</p>
+  </section>
+  <g-tabs id="groupage-spaces" [tabs]="spaces" [(active)]="space" label="Espaces du groupage">
+    @if (space() === 'suivi') {
+      <g-card class="follow-card">
+        <h2>{{ nextStepLabel() }}</h2>
+        @switch (group.status) {
+          @case ('DRAFT') { <p>Vérifiez vos produits, leurs prix et les conditions de transport avant publication.</p> }
+          @case ('OPEN') { <p>La collecte est ouverte. La clôture arrête les nouvelles commandes ; les paiements en attente restent à vérifier.</p> }
+          @case ('CLOSED') { <p>La collecte est clôturée. Vérifiez les commandes et le résumé fournisseur avant de confirmer l’achat.</p> }
+          @case ('SUPPLIER_ORDERED') { <p>La commande fournisseur est enregistrée. Préparez l’expédition et ses informations de suivi.</p> }
+          @case ('IN_TRANSIT') { <p>Actualisez le transport et confirmez l’arrivée uniquement après réception réelle.</p> }
+          @case ('ARRIVED') { <p>Évaluez les frais définitifs et vérifiez les règlements avant de remettre les articles.</p> }
+          @case ('DISTRIBUTING') { <p>Suivez les remises et les éventuels soldes restants. Le bilan serveur détermine si le groupage peut être terminé.</p> }
+          @case ('COMPLETED') { <p>Le groupage est terminé. Son dossier et son historique restent consultables.</p> }
+          @case ('CANCELLED') { <p>Le groupage est annulé. Consultez son dossier pour les commandes, les motifs et les obligations restantes.</p> }
+        }
+        <div class="follow-actions">
+          @if (group.status === 'DRAFT') {
+            <button gButton [disabled]="store.stale() || store.busy()" (click)="perform('open')">Publier le groupage</button>
+            <button gButton variant="secondary" (click)="showSection('products')">Vérifier les offres</button>
+          } @else if (group.status === 'OPEN') {
+            <button gButton [disabled]="store.stale() || store.busy()" (click)="confirmingClose.set(true)">Clôturer la collecte</button>
+            <button gButton variant="secondary" (click)="copy()"><g-icon name="link" /> Partager</button>
+            <button gButton variant="ghost" (click)="showSection('orders')">Consulter les commandes</button>
+          } @else if (group.status === 'CANCELLED') {
+            <button gButton variant="secondary" (click)="showSection('info')">Consulter le dossier</button>
+          } @else {
+            <button gButton (click)="showPriority()">{{ priorityLabel() }}</button>
+          }
+        </div>
+        @if (group.status === 'OPEN' && confirmingClose()) {
+          <section class="notice close-confirm" role="group" aria-label="Confirmation de fermeture">
+            <p>Clôturer la collecte ? Les clientes ne pourront plus passer de nouvelle commande. Les paiements existants conservent leurs propres délais.</p>
+            <button gButton [loading]="store.busy()" [disabled]="store.stale()" (click)="perform('close')">Confirmer</button>
+            <button gButton variant="ghost" [disabled]="store.busy()" (click)="confirmingClose.set(false)">Annuler</button>
+          </section>
+        }
+        @if (group.status === 'OPEN' && publicUrl()) {
+          <details class="follow-share"><summary>Aperçu et lien public</summary>
+            <a [routerLink]="['/public/groupages', group.publicIdentifier]">Voir comme une cliente</a>
+            <input aria-label="Lien public du groupage" [value]="publicUrl()" readonly />
+          </details>
+        }
+      </g-card>
+      @if (expandedAction() && !['DRAFT','OPEN','CANCELLED'].includes(group.status ?? '')) {
+        <ng-container [ngTemplateOutlet]="sectionContent" />
+      }
+    } @else {
+      <g-tabs id="groupage-sections" [tabs]="tabs()" [(active)]="tab" label="Sections du dossier">
+        <ng-container [ngTemplateOutlet]="sectionContent" />
+      </g-tabs>
+    }
+  </g-tabs>
+  <details class="journey-disclosure"><summary>Voir les étapes du groupage</summary>
   @if (journeyIndex() >= 0) {
     <section class="journey" aria-labelledby="journey-heading">
       <div class="journey-heading">
@@ -71,7 +102,7 @@
             <button type="button" [attr.aria-current]="i === journeyIndex() ? 'step' : null"
                     [disabled]="i > journeyIndex() || !availableJourneyTabs().has(step.tab)"
                     [attr.aria-label]="'Étape ' + (i + 1) + ' : ' + step.name"
-                    (click)="tab.set(step.tab)">
+                    (click)="showSection(step.tab)">
               <span class="journey-marker" aria-hidden="true">
                 @if (i < journeyIndex()) { <g-icon name="check" /> }
                 @else { {{ i + 1 }} }
@@ -83,7 +114,8 @@
       </ol>
     </section>
   }
-  <g-tabs id="groupage-sections" [tabs]="tabs()" [(active)]="tab" label="Sections du groupage">
+  </details>
+  <ng-template #sectionContent>
     <g-card>
       @if (tab() === 'products') {
         <div class="section-heading">
@@ -170,7 +202,7 @@
           [campaignVersion]="group.version"
           (campaignChanged)="purchaseCreated($event)"
           (refreshCampaign)="load()"
-          (manageOrders)="tab.set('orders')"
+          (manageOrders)="showSection('orders')"
           [organizationId]="context.selectedId()!"
           [campaignId]="group.id!"
           [products]="products()"
@@ -231,8 +263,8 @@
           }
         </section>
       }
-</g-card
-  ></g-tabs>
+</g-card>
+  </ng-template>
 } @else if (!loading()) {
   <button gButton (click)="load()">Réessayer</button>
 }

@@ -221,7 +221,8 @@ test('solde négatif bloque une nouvelle demande', async ({ page }) => {
   await page.goto('/app/versements');
   await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
   await balanceLoaded;
-  await expect(page.getByText(/Solde à compenser/).first()).toBeVisible();
+  await expect(page.locator('.finance-grid > g-card > .notice')).toContainText('Solde à compenser');
+  await expect(page.locator('.finance-grid > g-card > .notice')).toBeVisible();
   await expect(page.getByRole('button', { name: /Recevoir/ })).toBeDisabled();
 });
 test('confirmation, réservation, double clic et vérification serveur', async ({ page }) => {

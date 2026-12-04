@@ -1,0 +1,45 @@
+<div class="page-heading"><div><p class="eyebrow">Mon compte</p><h1>{{ title }}</h1></div></div>
+<div class="account-layout">
+  @if (mode === 'settings') {
+    <section class="account-card" aria-labelledby="account-heading">
+      <h2 id="account-heading">Votre espace</h2>
+      <a class="account-row" routerLink="/app/profil"><g-icon name="user" /><span><strong>Mon profil</strong><small>Consulter les informations de mon compte</small></span><g-icon name="chevron" /></a>
+      <a class="account-row" routerLink="/app/boutique"><g-icon name="store" /><span><strong>Ma boutique</strong><small>Informations, vitrine et sélection de boutique</small></span><g-icon name="chevron" /></a>
+      <a class="account-row" routerLink="/app/boutique/livraison"><g-icon name="truck" /><span><strong>Livraison et tarifs</strong><small>Régions couvertes et frais de vente directe</small></span><g-icon name="chevron" /></a>
+      <a class="account-row" routerLink="/app/abonnement"><g-icon name="card" /><span><strong>Abonnement</strong><small>Votre accès, vos factures et vos règlements</small></span><g-icon name="chevron" /></a>
+    </section>
+    <section class="account-card" aria-labelledby="preferences-heading">
+      <h2 id="preferences-heading">Préférences et assistance</h2>
+      <label class="theme-row" for="account-theme"><span><strong>Apparence</strong><small>Sur cet appareil</small></span>
+        <select gSelect id="account-theme" [value]="theme.preference()" (change)="setTheme($any($event.target).value)"><option value="system">Système</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
+      </label>
+      <a class="account-row" routerLink="/app/aide"><g-icon name="info" /><span><strong>Aide et assistance</strong><small>Questions fréquentes et contact</small></span><g-icon name="chevron" /></a>
+      <button class="account-row logout" (click)="auth.logout()"><g-icon name="logout" /><span><strong>Se déconnecter</strong><small>Fermer ma session Groupia</small></span><g-icon name="chevron" /></button>
+    </section>
+  } @else if (mode === 'profile') {
+    <section class="account-card" aria-labelledby="identity-heading" [attr.aria-busy]="loading()">
+      <div class="section-title"><span class="account-mark"><g-icon name="user" /></span><div><h2 id="identity-heading">Mes informations</h2><p class="muted">Consultation uniquement</p></div></div>
+      @if (loading()) { <p role="status">Chargement de votre profil…</p> }
+      @if (failed()) { <p role="alert">Votre profil est momentanément indisponible.</p><button gButton variant="secondary" (click)="retry()">Réessayer</button> }
+      @if (profile(); as person) {
+        <dl><div><dt>Prénom</dt><dd>{{ person.firstName || 'Non renseigné' }}</dd></div><div><dt>Nom</dt><dd>{{ person.lastName || 'Non renseigné' }}</dd></div></dl>
+        <p class="muted">Pour votre confidentialité, les autres coordonnées ne sont pas affichées ici.</p>
+      }
+    </section>
+    <section class="account-card"><h2>Votre connexion</h2><p>Les modifications d’identité et de mot de passe ne sont pas disponibles dans cet espace.</p><a routerLink="/app/aide">Consulter l’aide</a><button gButton variant="secondary" (click)="auth.logout()">Se déconnecter</button></section>
+  } @else {
+    <section class="account-card faq" aria-labelledby="faq-heading"><h2 id="faq-heading">Questions fréquentes</h2>
+      @for (question of questions; track question.title) {
+        <details><summary>{{ question.title }}</summary><p>{{ question.text }}</p><a [routerLink]="question.path">{{ question.action }} <g-icon name="arrow" /></a></details>
+      }
+    </section>
+    <aside class="account-card"><span class="account-mark"><g-icon name="info" /></span><h2>Nous contacter</h2>
+      @if (contact.email || contact.url) {
+        <p>Décrivez le problème et indiquez la référence de votre commande ou de votre boutique.</p>
+        @if (contact.email) { <a gButton variant="secondary" [href]="'mailto:' + contact.email">{{ contact.email }}</a> }
+        @if (contact.url) { <a gButton variant="secondary" [href]="contact.url" target="_blank" rel="noopener noreferrer">Ouvrir l’assistance <g-icon name="arrow" /></a> }
+      } @else { <p>Le canal d’assistance n’est pas encore renseigné. Utilisez le contact communiqué par l’équipe qui vous accompagne.</p> }
+      <p class="muted">Ne communiquez jamais votre mot de passe, votre code de paiement ou votre lien privé de suivi.</p>
+    </aside>
+  }
+</div>

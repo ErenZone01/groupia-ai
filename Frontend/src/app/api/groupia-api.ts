@@ -62,8 +62,8 @@ export class GroupiaApi {
   campaign(organizationId: string, campaignId: string) {
     return firstValueFrom(this.grouping.get1({ organizationId, campaignId }));
   }
-  createCampaign(organizationId: string, body: CreateCampaign) {
-    return firstValueFrom(this.grouping.create2({ organizationId, body }));
+  createCampaign(organizationId: string, body: CreateCampaign, key?: string) {
+    return firstValueFrom(this.grouping.create2({ organizationId, body, 'Idempotency-Key': key }).pipe(timeout(20000)));
   }
   updateCampaign(organizationId: string, campaignId: string, body: UpdateCampaign) {
     return firstValueFrom(this.grouping.update1({ organizationId, campaignId, body }));

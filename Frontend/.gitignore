@@ -46,6 +46,8 @@ Thumbs.db
 /artifacts
 /playwright-report
 /test-results
+/test-results-local-backend
+/test-results-cross-browser
 
 # Private local HTTPS certificates
 /.certs/

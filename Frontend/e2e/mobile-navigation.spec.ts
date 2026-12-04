@@ -45,7 +45,7 @@ for (const [width, height, theme] of [
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('link')).toHaveText([
-      'Catalogue', 'Vente directe', 'Groupages', 'Encaissements', 'Statistiques', 'Ma boutique', 'Abonnement',
+      'Catalogue', 'Vente directe', 'Groupages', 'Encaissements', 'Statistiques', 'Ma boutique', 'Abonnement', 'Paramètres', 'Aide',
     ]);
     await noOverflow(page);
     await sheet.getByRole('link', { name: 'Statistiques', exact: true }).click();
@@ -131,7 +131,7 @@ for (const width of [1024, 1280, 1440]) {
     await expect(sidebar).toBeVisible();
     await expect(sidebar.getByRole('link')).toHaveText([
       'Accueil', 'Groupages', 'Vente directe', 'Commandes', 'Catalogue',
-      'Encaissements', 'Finances', 'Statistiques', 'Ma boutique', 'Abonnement',
+      'Encaissements', 'Finances', 'Statistiques', 'Ma boutique', 'Abonnement', 'Paramètres', 'Aide et assistance',
     ]);
     await expect(page.locator('g-sidebar .eyebrow').getByText('Ma boutique')).toBeVisible();
     await expect(page.locator('g-sidebar').getByText('Gestion')).toBeVisible();

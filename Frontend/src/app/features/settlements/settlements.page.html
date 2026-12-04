@@ -4,6 +4,7 @@
     (click)="store.error.set(''); store.load()">Actualiser les versements</button>
 </div>
 @if (store.error()) { <p class="notice" role="alert">{{ store.error() }}</p> }
+@if (store.pendingVerification()) { <p class="notice" role="status">Une demande de retrait reste à vérifier. Les sources concernées sont bloquées jusqu’à la confirmation du serveur ; actualisez les versements pour reprendre le suivi.</p> }
 @if (store.loading()) { <g-skeleton /> }
 <g-tabs id="finance-tabs" [tabs]="tabs" [(active)]="tab" label="Finances">
   @if (tab() === 'collections') {

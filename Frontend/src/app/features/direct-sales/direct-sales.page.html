@@ -21,7 +21,7 @@
     </div>
     <div class="store-actions">
       <button gButton variant="secondary" [disabled]="busy() || !store()?.publicIdentifier" (click)="copyLink()"><g-icon name="link" /> Partager</button>
-      <button gButton variant="secondary" [disabled]="!deliveryPolicy()" (click)="deliveryOpen.set(!deliveryOpen())">Livraison</button>
+      <button gButton variant="secondary" [disabled]="!store()?.publicIdentifier" (click)="deliveryOpen.set(!deliveryOpen())">Livraison</button>
     </div>
     <details class="store-settings" [open]="!store()?.publicIdentifier">
       <summary>{{ store()?.publicIdentifier ? 'Nom et lien de la vitrine' : 'Créer ma vitrine' }}</summary>
@@ -45,77 +45,8 @@
     <g-icon name="orders" /><span><strong>Commandes directes</strong><small>Règlements, préparation et remise</small></span><g-icon name="chevron" />
   </a>
 
-  @if (store()?.publicIdentifier && deliveryPolicy()) {
-    <details class="ds-card delivery-panel" [hidden]="!deliveryOpen()" [open]="deliveryOpen()" (toggle)="deliveryOpen.set($any($event.target).open)">
-      <summary>Livraison et tarifs</summary>
-    <section aria-labelledby="direct-delivery-heading">
-      <div class="section-head">
-        <div>
-          <h2 id="direct-delivery-heading">Où pouvez-vous livrer ?</h2>
-          <p>Choisissez les régions couvertes. Les clientes ne verront que les possibilités autorisées.</p>
-        </div>
-      </div>
-      <form class="delivery-settings" (ngSubmit)="saveDeliveryPolicy()">
-        <label class="delivery-option">
-          <input type="radio" name="deliveryMode" value="ALL" [(ngModel)]="deliveryMode"
-            [disabled]="busy()" />
-          <span><strong>Toutes les régions du Sénégal</strong><small>Je peux organiser une livraison partout.</small></span>
-        </label>
-        <label class="delivery-option">
-          <input type="radio" name="deliveryMode" value="SELECTED" [(ngModel)]="deliveryMode"
-            [disabled]="busy()" />
-          <span><strong>Seulement certaines régions</strong><small>Par exemple Dakar uniquement.</small></span>
-        </label>
-        @if (deliveryMode === 'SELECTED') {
-          <fieldset class="delivery-region-list" [disabled]="busy()">
-            <legend>Régions dans lesquelles vous livrez</legend>
-            @for (region of deliveryRegions; track region) {
-              <label>
-                <input type="checkbox" [checked]="deliverySelected.includes(region)"
-                  (change)="toggleDeliveryRegion(region, $any($event.target).checked)" />
-                {{ region }}
-              </label>
-            }
-          </fieldset>
-        }
-        <label class="delivery-option">
-          <input type="radio" name="deliveryMode" value="DISABLED" [(ngModel)]="deliveryMode"
-            [disabled]="busy()" />
-          <span><strong>Pas de livraison</strong><small>Les clientes devront choisir le retrait.</small></span>
-        </label>
-        <p class="note">Ces régions définissent la couverture de livraison de votre boutique.</p>
-        <button gButton type="submit"
-          [disabled]="busy() || (deliveryMode === 'SELECTED' && !deliverySelected.length)">
-          Enregistrer les zones
-        </button>
-      </form>
-      @if (shippingSettings(); as fees) {
-        <form class="delivery-settings" (ngSubmit)="saveShippingFees()">
-          <div class="section-head">
-            <div>
-              <h3>Frais de livraison par région</h3>
-              <p>Définissez un tarif fixe. Laissez un champ vide si le prix doit encore être confirmé.
-                Saisissez 0 seulement pour une livraison gratuite.</p>
-            </div>
-          </div>
-          <div class="shipping-rate-grid">
-            @for (region of shippingRegions; track region) {
-              <label [for]="'shipping-rate-' + region">
-                {{ region }}
-                <input [id]="'shipping-rate-' + region" type="number" step="1" min="0"
-                  max="100000" [disabled]="busy()" [name]="'rate-' + region"
-                  [ngModel]="shippingInputs[region] ?? ''"
-                  (ngModelChange)="setShippingInput(region, $event)"
-                  placeholder="Tarif à confirmer" />
-              </label>
-            }
-          </div>
-          <p class="note">Ces frais sont vérifiés et acceptés par le client avant la création de sa commande.</p>
-          <button gButton type="submit" [disabled]="busy()">Enregistrer les frais</button>
-        </form>
-      }
-    </section>
-    </details>
+  @if (store()?.publicIdentifier && deliveryOpen()) {
+    <section class="ds-card delivery-panel"><g-delivery-settings /></section>
   }
 
   <details class="ds-card add-panel" [hidden]="!adding()" [open]="adding()" (toggle)="adding.set($any($event.target).open)">

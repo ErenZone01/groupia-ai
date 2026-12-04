@@ -40,9 +40,9 @@ export class GroupageStore {
     }
     return result;
   }
-  async create(organizationId: string, body: CreateCampaign) {
+  async create(organizationId: string, body: CreateCampaign, key?: string) {
     this.scope(organizationId);
-    return this.mutate(organizationId, () => this.api.createCampaign(organizationId, body));
+    return this.mutate(organizationId, () => this.api.createCampaign(organizationId, body, key));
   }
   async add(organizationId: string, line: GroupageLine) {
     const c = this.requireCurrent();

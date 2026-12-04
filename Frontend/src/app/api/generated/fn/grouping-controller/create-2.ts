@@ -12,6 +12,11 @@ import { CreateCampaign } from '../../models/create-campaign';
 
 export interface Create2$Params {
   organizationId: string;
+
+/**
+ * Optional for legacy clients. UUID logical creation key: retry the same body to recover the current campaign without creating a duplicate. Changed content returns 409.
+ */
+  'Idempotency-Key'?: string;
       body: CreateCampaign
 }
 
@@ -19,6 +24,7 @@ export function create2(http: HttpClient, rootUrl: string, params: Create2$Param
   const rb = new RequestBuilder(rootUrl, create2.PATH, 'post');
   if (params) {
     rb.path('organizationId', params.organizationId, {});
+    rb.header('Idempotency-Key', params['Idempotency-Key'], {});
     rb.body(params.body, 'application/json');
   }
 

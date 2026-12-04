@@ -7945,6 +7945,15 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Optional for legacy clients. UUID logical creation key: retry the same body to recover the current campaign without creating a duplicate. Changed content returns 409.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -19560,13 +19569,13 @@
           "charset" : {
             "type" : "string"
           },
+          "attachment" : {
+            "type" : "boolean"
+          },
           "inline" : {
             "type" : "boolean"
           },
           "formData" : {
-            "type" : "boolean"
-          },
-          "attachment" : {
             "type" : "boolean"
           }
         }
@@ -19679,19 +19688,13 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "origin" : {
+            "type" : "string"
+          },
           "range" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/HttpRange"
-            }
-          },
-          "cacheControl" : {
-            "type" : "string"
-          },
-          "accept" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/MediaType"
             }
           },
           "acceptCharset" : {
@@ -19699,18 +19702,6 @@
             "items" : {
               "type" : "string"
             }
-          },
-          "ifNoneMatch" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "origin" : {
-            "type" : "string"
-          },
-          "contentDisposition" : {
-            "$ref" : "#/components/schemas/ContentDisposition"
           },
           "acceptLanguage" : {
             "type" : "array",
@@ -19727,28 +19718,34 @@
               }
             }
           },
-          "basicAuth" : {
-            "type" : "string",
-            "writeOnly" : true
-          },
-          "contentLanguage" : {
-            "type" : "string"
-          },
-          "bearerAuth" : {
-            "type" : "string",
-            "writeOnly" : true
-          },
           "acceptPatch" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/MediaType"
             }
           },
-          "acceptLanguageAsLocales" : {
+          "bearerAuth" : {
+            "type" : "string",
+            "writeOnly" : true
+          },
+          "contentLanguage" : {
+            "type" : "string"
+          },
+          "basicAuth" : {
+            "type" : "string",
+            "writeOnly" : true
+          },
+          "ifNoneMatch" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
+          },
+          "cacheControl" : {
+            "type" : "string"
+          },
+          "contentDisposition" : {
+            "$ref" : "#/components/schemas/ContentDisposition"
           },
           "accessControlMaxAge" : {
             "type" : "integer",
@@ -19758,14 +19755,58 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "accessControlAllowCredentials" : {
-            "type" : "boolean"
-          },
-          "accessControlRequestHeaders" : {
+          "acceptLanguageAsLocales" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
+          },
+          "ifMatch" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pragma" : {
+            "type" : "string"
+          },
+          "expires" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "accept" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MediaType"
+            }
+          },
+          "upgrade" : {
+            "type" : "string"
+          },
+          "allow" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HttpMethod"
+            }
+          },
+          "vary" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "etag" : {
+            "type" : "string"
+          },
+          "accessControlAllowHeaders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accessControlAllowOrigin" : {
+            "type" : "string"
           },
           "accessControlExposeHeaders" : {
             "type" : "array",
@@ -19779,49 +19820,17 @@
               "$ref" : "#/components/schemas/HttpMethod"
             }
           },
+          "accessControlRequestHeaders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accessControlAllowCredentials" : {
+            "type" : "boolean"
+          },
           "accessControlRequestMethod" : {
             "$ref" : "#/components/schemas/HttpMethod"
-          },
-          "accessControlAllowHeaders" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "accessControlAllowOrigin" : {
-            "type" : "string"
-          },
-          "pragma" : {
-            "type" : "string"
-          },
-          "expires" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "ifMatch" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "vary" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "etag" : {
-            "type" : "string"
-          },
-          "allow" : {
-            "uniqueItems" : true,
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HttpMethod"
-            }
-          },
-          "upgrade" : {
-            "type" : "string"
           }
         }
       },
@@ -19850,19 +19859,19 @@
             "type" : "number",
             "format" : "double"
           },
-          "subtypeSuffix" : {
-            "type" : "string"
-          },
-          "wildcardSubtype" : {
-            "type" : "boolean"
-          },
-          "wildcardType" : {
-            "type" : "boolean"
-          },
           "charset" : {
             "type" : "string"
           },
           "concrete" : {
+            "type" : "boolean"
+          },
+          "wildcardSubtype" : {
+            "type" : "boolean"
+          },
+          "subtypeSuffix" : {
+            "type" : "string"
+          },
+          "wildcardType" : {
             "type" : "boolean"
           }
         }

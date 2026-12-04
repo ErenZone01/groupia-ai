@@ -8,6 +8,40 @@ PR unique : [#109](https://github.com/ErenZone01/groupia-ai/pull/109).
 Base : `5d74f7a6f3ddeb2059371c34900484fb9ad9ca9b`.
 Les trois références V4.6 ont été lues intégralement, ainsi que Backend/AGENTS.md. Les captures fournies ont été examinées ; le dossier utilisateur `docs/ux-reference/` reste intact et non suivi.
 
+## Reprise prioritaire — 4 décembre, après 17:20 UTC
+
+État local supplémentaire, après les résultats de 08:20 ci-dessous :
+
+- La suite Chromium complète a terminé à **441/443 réussis** (`.v46-complete-frontend-e2e.log`). Deux contrôles de confidentialité après déconnexion confondaient la classe `.metrics` de la nouvelle illustration de connexion avec celle du cockpit. Le composant illustratif utilise désormais `.preview-metrics`. **31/31 tests ciblés réussis**, dont les deux scénarios, dans `.v46-final-regressions-e2e.log`. Aucune assertion de confidentialité supprimée.
+- La suite backend complète après migration 069 a terminé à **1 647 tests, 0 échec d’assertion, 51 erreurs de préparation** (`.v46-complete-backend-test.log`). Un seul nettoyage de fixture utilisait une liste explicite sans `CASCADE` et omettait la nouvelle table. Ajout de `grouping_creation_receipts` à cette liste, sans modifier la contrainte métier. **Les 51 scénarios financiers réussissent maintenant** (`.v46-creation-fixture-fix.log`, fin 17:18 UTC). Le `verify` conditionnel n’avait pas été lancé après cet échec ; nouvelle suite complète encore nécessaire.
+- La passe de reprise Angular précédente a donné **30/32**, les deux échecs étant des anciennes fixtures qui ne couvraient pas le nouveau GET de vitrine depuis Ma boutique. Fixture corrigée ; ces scénarios ont ensuite passé dans la suite complète. Les trois nouveaux tests de perte de réponse/création/publication/stockage passent.
+- La première recette avec serveur réel a échoué parce que le processus démarré à 08:22 n’était plus actif lors de la reprise à 17:13. Elle ne constitue pas une validation réelle. Le démarrage est désormais reproductible via `playwright.local-backend.config.ts` et `Backend/tools/start-isolated-browser-backend.ps1`, avec attente de santé, refus d’un serveur préexistant et arrêt automatique. Voir `LOCAL_BROWSER_RECIPE.md`.
+- En cours : recette backend réel **session 39818**, `.v46-real-browser.log` ; Firefox/WebKit **session 28764**, `.v46-cross-browser.log`. Ne pas modifier Angular pendant ces suites. La configuration de recette réelle démarre Maven avant l’application ; attendre son démarrage avant une autre compilation/test Maven.
+
+Les modifications de ce lot restent locales à cet instant. Préparer un commit cohérent sur la branche existante, puis pousser dans PR109 et contrôler le nouveau SHA. Les références utilisateur et `.v46-audit-details.json` ne font pas partie du lot. La matrice ci-dessous doit être relue à la lumière de ces résultats ; une CI verte sur `4b62523e` ne valide pas les nouveaux fichiers.
+
+À 17:23 UTC : **recette backend réel réussie (1 scénario complet, 24,2 s, 2,3 min avec démarrage)**, `.v46-real-browser.log`. Inscription/session, boutique, produit, création/publication groupage, vitrine directe, politique/frais de livraison persistés, profil, déconnexion et vitrines anonymes validés contre Spring Boot/PostgreSQL, sans réponses API simulées ni appels financiers. Captures inspectées : `real-groupage-desktop.png`, `real-public-direct-mobile.png`. La seconde révèle encore le bandeau vert historique de la vitrine directe et a été prise avant l’attente complète du catalogue après rechargement : **harmonisation publique et capture définitive à terminer**, après la suite mult navigateur active.
+
+Outils : `python tools/check_migrations.py` réussi (22 migrations gelées inchangées), 91 tests Python réussis. La commande `tools/scan_secrets.py` a été interrompue sans rapport validé après constat qu’elle appelait le même montage Docker Gitleaks précédemment refusé par la revue automatique ; ne pas la relancer sous une autre forme. Le contrôle sécurité GitHub sera vérifié sur le nouveau SHA. Nouvelle suite backend complète **session 83844**, `.v46-complete-backend-retest.log`, puis `.v46-complete-backend-verify.log` seulement si `test` réussit.
+
+### Résultats acquis avant 08:20 UTC
+
+La mission reste en cours. Dernier SHA publié : `4b62523ec7e5c5a9d811c7d12b87e6063de7f28c`, même branche et PR109 en brouillon. **CI complète verte sur ce SHA**, run `47253693365` : sécurité, backend et frontend terminés avec succès, contrôlés via l’API GitHub. Les sections de reprise plus anciennes ci-dessous sont historiques.
+
+Résultats acquis :
+
+- Backend complet Groupages/Finances : **1 642 tests réussis**, puis **1 642 tests réussis dans `verify`**, aucun échec/erreur/skipped. Journaux `.v46-finance-full-backend-test.log` et `.v46-finance-full-backend-verify.log` ; fins respectives à 03:04 et 03:26 UTC. Ces suites précèdent la nouvelle migration 069.
+- Auth/abonnement/finances : **41 tests navigateur réussis** (`.v46-auth-subscription-e2e.log`), incluant le scénario de solde négatif corrigé. Auth desktop en deux espaces, mobile compact, téléphone prérempli après inscription, aucun mot de passe conservé ; abonnement Aperçu/Factures avec prix/permissions/échéances réels. Captures inspectées dans `evidence/auth-v46-*` et `evidence/subscription-v46-*`.
+- Compte/boutique/livraison : **22 tests navigateur réussis** (`.v46-account-e2e.log`), comprenant les sept nouveaux scénarios compte, navigation mobile/desktop et vente directe existante. Paramètres, profil lecture seule depuis `/auth/me`, FAQ, déconnexion réelle, assistance configurable mais volontairement sans coordonnées inventées. Boutique réelle et composant unique de livraison versionnée, partagé avec Vente directe. Voir `ACCOUNT_SUPPORT_CONFIGURATION.md`.
+- Angular après les derniers changements et régénération du contrat : **595 tests réussis**, lint réussi (`.v46-recovery-unit.log`, `.v46-recovery-lint.log`). La première compilation a révélé un contrat OpenAPI trop strict sur l’en-tête facultatif : corrigé côté serveur puis régénéré, sans modification manuelle du code généré. Une attente de navigation et deux échappements de regex du lint ont également été corrigés.
+- Création de groupage idempotente : **70 tests backend ciblés réussis**, puis **18 tests de contrat/architecture réussis** après correction OpenAPI (`.v46-grouping-creation-backend.log`, `.v46-grouping-creation-contract.log`). Migration additive `069-grouping-creation-receipts.sql`, reçu atomique, verrou PostgreSQL, replay dans l’état courant, droits et abonnement préservés. Voir `Backend/docs/architecture-grouping-creation-recovery.md`.
+
+Travaux locaux non encore publiés à cet instant : tout le lot Auth/Abonnement/Compte/Livraison et la reprise Groupage (backend + Angular + tests). Le wizard persiste la commande avant envoi, restitue une action explicite après rechargement et ne republie pas un groupage déjà ouvert. **Suite navigateur de reprise en cours**, session `31137`, journal `.v46-recovery-e2e.log` : ne pas annoncer son résultat avant le bilan final, ni modifier Angular pendant cette exécution.
+
+Backend local réel en démarrage : session `65220`, port loopback `8082`, Testcontainers jetable, profil `isolated-tests` excluant `.env`, paiements/retraits/notifications désactivés, journal `.v46-real-backend.log`. Avant la recette, vérifier son démarrage et l’isolation ; désactiver devtools et explicitement les flags média/abonnement avant une nouvelle compilation Maven. Aucun appel financier réel autorisé.
+
+À poursuivre : finaliser et publier ce lot après validation ; recette Angular avec backend réel, navigateurs Firefox/WebKit, comparaison Statistiques et détails restants à V4.6 ; nouvelle suite backend complète après migration 069, suite frontend complète, scan outils/migrations/dépendances et CI sur le prochain SHA. Conserver les références utilisateur non suivies, ne pas ajouter `.v46-audit-details.json`. Ne pas conclure à une mission terminée sur la seule base de ces checkpoints.
+
 Commits publiés :
 - `400e05ad` : socle graphique/navigation et administration globale sécurisée.
 - `229e6592e83e3c39886212c21b25c295f3a9c932` : accueil, précision des indicateurs, dépendance corrigée, préparation e-mail SasPay et fixture financière.
@@ -20,7 +54,7 @@ Commits supplémentaires publiés : `68025435370064547adeeb28932ba0dd454a220e` �
 
 Dernier checkpoint publié : **defc83f1e01c94ac5862ea3484a2028d2dc0dc3c** — vente directe par produit, publication atomique et idempotente, archivage et galerie. Même branche/PR109, toujours en brouillon.
 
-## Reprise prioritaire — 4 décembre 2026
+## Historique de reprise — 4 décembre 2026, avant 03:26 UTC
 
 Les modifications Groupages et Finances ci-dessous sont locales, après `defc83f1`, non encore publiées. Les checkpoints antérieurs restent des preuves historiques, pas une validation du diff actuel.
 
@@ -31,7 +65,9 @@ Les modifications Groupages et Finances ci-dessous sont locales, après `defc83f
 - Suite backend complète : session **43251**, `.v46-finance-full-backend-test.log`, puis `verify` conditionnel dans `.v46-finance-full-backend-verify.log`. **Pas encore de verdict complet.** La passe intermédiaire Groupages du 3 décembre a été interrompue pour intégrer le contrat Finances avant validation finale ; elle ne remplace pas cette suite.
 - Revue automatique indisponible le 3 décembre en fin de session (quota) : régénération non exécutée à cet instant, reprise avec succès le 4 décembre. Le refus distinct du scan Gitleaks local reste inchangé.
 
-À 02:41 UTC : **595 tests Angular, lint et les 35 scénarios navigateur ciblés réussis** (`.v46-finance-final-unit.log`, `.v46-finance-final-lint.log`, `.v46-finance-e2e.log`). La fixture fournisseur corrigée passe. Les captures Finances mobile sombre et ordinateur clair ont été inspectées et conservées sous `evidence/finances-mobile-dark.png` et `evidence/finances-desktop-light.png`. Build production réussi pendant cette suite (avertissements CSS existants, seuils non augmentés). Suite backend complète toujours en cours, pas de verdict annoncé.
+À 02:41 UTC : **595 tests Angular et lint réussis ; navigateur 34/35** (`.v46-finance-final-unit.log`, `.v46-finance-final-lint.log`, `.v46-finance-e2e.log`). La fixture fournisseur corrigée passe. Le sélecteur du scénario de solde négatif visait le doublon replié au lieu de l’alerte visible ; correctif publié, relance requise. Les captures Finances mobile sombre et ordinateur clair ont été inspectées et conservées sous `evidence/finances-mobile-dark.png` et `evidence/finances-desktop-light.png`. Build production réussi pendant cette suite (avertissements CSS existants, seuils non augmentés). Suite backend complète toujours en cours, pas de verdict annoncé.
+
+Checkpoint publié : `b74948e622ba982a147d8b945744216bd09285e3`, puis correctif navigateur `4b62523e` sur la même branche/PR109. Le résultat ci-dessus corrige la première lecture du journal avant son bilan final.
 
 Prochaines actions : terminer la suite backend, publier ce checkpoint dans la même branche/PR109, puis poursuivre abonnement/auth/paramètres/statistiques, parcours réels backend local, Firefox/WebKit et CI complète. Le wizard conserve un risque de création ambiguë après perte de la toute première réponse ; traiter la reprise sans créer de doublon. Ne pas marquer la mission terminée.
 
@@ -41,16 +77,16 @@ Prochaines actions : terminer la suite backend, publier ce checkpoint dans la m�
 | --- | --- | --- |
 | Socle et navigation | Graphite/Terracotta, deux thèmes, navigation mobile Accueil / Commandes / Ventes / Finances / Menu, hub Ventes, création rapide directe | Harmoniser toutes les pages et vérifier les navigateurs secondaires |
 | Accueil | Activité serveur 3/6/12 mois, ventes d’articles et commandes confirmées, deux modes de vente, priorités et démarrage ; dernières commandes directes et groupages via /commerce/orders (91 tests navigateur réussis) | Priorités exhaustives : l’aperçu actuel annonce explicitement ses 20 groupages |
-| Statistiques | Écran existant branché sur analytics/business, thème partagé | Comparaison visuelle V4.6 et finalisation |
+| Statistiques | Écran branché sur analytics/business, périodes 3/6/12 mois, comparaison annuelle, heure de Dakar, absence de base/ventes explicite | Captures finales et navigateurs secondaires |
 | Catalogue | Recherche/tri/pagination globaux, variantes incluses sans N+1, options/pastilles/combinaisons/exclusions, édition/désactivation versionnées | Validation navigateur en cours ; rapprochement visuel des fiches détaillées ; vérifier toutes les interactions et limites |
 | Vente directe | Lot local : regroupement produit, statuts de publication séparés du stock, archivage/restauration versionnés, lot atomique idempotent, prix commun ajustable et stock explicite, catalogue recherché côté serveur sans N+1 | Validation navigateur et suites backend complètes en cours ; publication du checkpoint après validation |
-| Groupages | Suivi/Dossier, neuf états, sections historiques, filtres serveur, projection produit/médias, recherche globale des variantes et changements de contexte protégés | Recette finale ; reprise robuste du wizard après création ambiguë |
+| Groupages | Suivi/Dossier, neuf états, filtres serveur, projection produit/médias, recherche globale, protection du contexte ; reçu backend et reprise persistée du wizard après réponse perdue | Recette réelle et nouvelle suite backend complète après migration 069 |
 | Commandes | Projection serveur unifiée type+ID, recherche/filtres/pagination globaux, indicateurs financiers canoniques distincts, liste Angular, retours aux filtres, détail direct en un clic ; anciennes routes conservées | Rapprocher les détails de la maquette ; accueil désormais synchronisé |
-| Finances | Lot local Aperçu/Encaissements/Retraits, sources, devis, limites réelles, frais/net, réserves, historique et reprise persistée | Validation navigateur en cours et suite backend complète |
+| Finances | Aperçu/Encaissements/Retraits, sources, devis, limites réelles, frais/net, réserves, historique et reprise persistée ; 41 scénarios auth/abonnement/finances validés ensemble | Navigateurs secondaires et nouvelle suite complète après correction de fixture |
 | Public / panier / checkout | Produits regroupés par productId, fiches avec options progressives et quantités ; récapitulatif serveur et politique e-mail ; confirmation hébergée SasPay directe et groupage, reprise privée, clés persistées | Harmonisation livraison/GPS/manuel et validation navigateur avec backend réel |
 | Retour / suivi / récupération | Parcours existants conservés | Vérification de la preuve serveur, polling borné, reprise et OTP selon V4.6 |
-| Auth / boutique / profil / aide | Parcours existants conservés, thème partagé | Refonte complète et validations réelles, profil lecture seule quand non modifiable |
-| Abonnement marchand | API et mécanismes existants conservés | Refonte V4.6, prix serveur, essai, J−7, périodes futures, restrictions limitées au nouveau commerce |
+| Auth / boutique / profil / aide | Auth V4.6, préremplissage téléphone, onboarding réel ; Paramètres/Profil/Aide, lecture de profil, déconnexion et vitrine réelles, livraison partagée et versionnée | Recette avec backend réel ; coordonnées d’assistance authentiques à fournir avant lancement |
+| Abonnement marchand | Aperçu/Factures, prix serveur, essai, J−7, périodes futures, contact facturation, tentative incertaine, permissions et restrictions commerciales conservés | Navigateurs secondaires et validation opérationnelle fournisseur |
 | Administration | Shell distinct, boutiques globales, SaaS, abonnements, incidents et comptabilité | Revue visuelle finale ; intégration MFA réelle avant accès production |
 | Secours e-mail SasPay | Politique backend préparée, désactivée par défaut | Accord fournisseur écrit et adresse réellement contrôlée avant activation ; capacité publique limitée et saisie avant récapitulatif implémentées |
 

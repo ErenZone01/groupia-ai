@@ -136,6 +136,14 @@ export const routes: Routes = [
     loadComponent: () => import('./core/layout/manager-layout').then((m) => m.ManagerLayout),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'accueil' },
+      { path: 'parametres', title: 'Paramètres · Groupia', data: { mode: 'settings' },
+        loadComponent: () => import('./features/account/account.page').then(m => m.AccountPage) },
+      { path: 'profil', title: 'Mon profil · Groupia', data: { mode: 'profile' },
+        loadComponent: () => import('./features/account/account.page').then(m => m.AccountPage) },
+      { path: 'aide', title: 'Aide et assistance · Groupia', data: { mode: 'help' },
+        loadComponent: () => import('./features/account/account.page').then(m => m.AccountPage) },
+      { path: 'boutique/livraison', title: 'Livraison et tarifs · Groupia',
+        loadComponent: () => import('./features/boutique/delivery.page').then(m => m.DeliveryPage) },
       {
         path: 'accueil',
         title: 'Accueil · Groupia',

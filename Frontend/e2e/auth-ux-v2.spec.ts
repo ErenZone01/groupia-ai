@@ -8,7 +8,7 @@ for (const [width, theme] of [
   [768, 'dark'],
   [1440, 'light'],
 ] as const) {
-  test(`auth UX V2 — connexion responsive ${width}px ${theme}`, async ({ page }) => {
+  test(`auth UX V4.6 — connexion responsive ${width}px ${theme}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 850 });
     await page.addInitScript((value) => localStorage.setItem('groupia.theme', value), theme);
     await mockApi(page);
@@ -19,6 +19,7 @@ for (const [width, theme] of [
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('link', { name: 'Créer un compte' })).toBeVisible();
     await noOverflow(page);
+    if (width === 360 || width === 1440) await page.screenshot({ path: info.outputPath(`auth-v46-${width}-${theme}.png`), fullPage: true });
 
     await page.getByLabel('Numéro de téléphone').fill('+221771234567');
     await page.getByLabel('Mot de passe', { exact: true }).fill('un-secret-de-test');

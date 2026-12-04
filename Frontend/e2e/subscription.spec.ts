@@ -133,6 +133,24 @@ async function billing(page: Page, status = 'TRIALING', manage = true) {
   });
   return state;
 }
+for (const [width, theme] of [[390, 'dark'], [1280, 'light']] as const) {
+  test(`abonnement V4.6 : aperçu et factures ${width} ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript((value) => localStorage.setItem('groupia.theme', value), theme);
+    const state = await billing(page);
+    await page.goto('/app/abonnement');
+    await expect(page.getByRole('tab', { name: 'Aperçu', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Après votre essai' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Nom du titulaire' })).not.toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`subscription-v46-${width}-${theme}.png`), fullPage: true });
+    await page.getByRole('tab', { name: 'Factures', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Historique des paiements' })).toBeVisible();
+    await expect(page.getByText('Aucune facture émise.')).toBeVisible();
+    expect(state.posts).toHaveLength(0);
+  });
+}
+
 test('OWNER trial crée puis paie une facture, confirmation serveur seule active la période', async ({
   page,
 }) => {
@@ -145,7 +163,9 @@ test('OWNER trial crée puis paie une facture, confirmation serveur seule active
   expect(state.posts[1].body).toEqual({ provider: 'BICTORYS' });
   expect(state.posts.every((p) => /^[A-Za-z0-9._:-]{16,128}$/.test(p.key))).toBe(true);
   await expect(page.getByRole('link', { name: 'Ouvrir le paiement sécurisé' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Factures', exact: true }).click();
   await expect(page.getByText('Aucune période payée enregistrée.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Aperçu', exact: true }).click();
   state.invoice = { ...state.invoice, status: 'PAID', paymentStatus: 'SETTLED' };
   await page.getByRole('button', { name: 'Vérifier le paiement' }).click();
   await expect(page.getByText('Prochaine période déjà réglée', { exact: false })).toBeVisible();
@@ -289,6 +309,7 @@ test('changement de boutique efface les coordonnées précédentes', async ({ pa
     route.fulfill({ json: [shop, { ...shop, id: other, name: 'Seconde boutique' }] }),
   );
   await page.goto('/app/abonnement');
+  await page.getByText('Modifier les coordonnées', { exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Nom du titulaire' })).toHaveValue('Titulaire');
   await page.route('**/api/organizations/' + other + '/subscription**', (route) =>
     route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } }),

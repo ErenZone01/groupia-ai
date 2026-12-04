@@ -103,7 +103,7 @@ describe('MobileBottomNav V4.6', () => {
     expect(dialog.getAttribute('aria-labelledby')).toBe('mobile-menu-title');
     expect(el.querySelector('#mobile-menu-title')?.textContent).toBe('Menu Groupia');
     expect([...dialog.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
-      'Catalogue', 'Vente directe', 'Groupages', 'Encaissements', 'Statistiques', 'Ma boutique', 'Abonnement',
+      'Catalogue', 'Vente directe', 'Groupages', 'Encaissements', 'Statistiques', 'Ma boutique', 'Abonnement', 'Paramètres', 'Aide',
     ]);
     expect(dialog.querySelector('select')?.getAttribute('id')).toBe('mobile-theme');
     expect(document.documentElement.style.overflow).toBe('hidden');

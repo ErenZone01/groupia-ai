@@ -37,6 +37,22 @@ class OpenApiIntegrationTests {
     }
 
     @Test
+    void groupingCreationHasAnOptionalUuidReplayKeyForLegacyCompatibility() throws Exception {
+        var parameters =
+                spec().path("paths")
+                        .path("/api/organizations/{organizationId}/grouping-campaigns")
+                        .path("post")
+                        .path("parameters");
+        JsonNode header = null;
+        for (var parameter : parameters) {
+            if (parameter.path("name").asText().equals("Idempotency-Key")) header = parameter;
+        }
+        assertThat(header).isNotNull();
+        assertThat(header.path("required").asBoolean()).isFalse();
+        assertThat(header.path("schema").path("format").asText()).isEqualTo("uuid");
+    }
+
+    @Test
     void accountingAndProviderWalletHaveDistinctSchemasAndRequireAuthentication() throws Exception {
         var doc = spec();
         var response =

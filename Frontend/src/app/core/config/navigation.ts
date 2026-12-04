@@ -91,6 +91,8 @@ export const navigation = [
     mobile: 'secondary',
     mobileOrder: 5,
   },
+  { path: '/app/parametres', label: 'Paramètres', shortLabel: 'Paramètres', icon: 'settings', section: 'shop', mobile: 'secondary', mobileOrder: 6 },
+  { path: '/app/aide', label: 'Aide et assistance', shortLabel: 'Aide', icon: 'info', section: 'shop', mobile: 'secondary', mobileOrder: 7 },
 ] as const;
 
 export const navigationSections = [

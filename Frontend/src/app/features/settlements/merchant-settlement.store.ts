@@ -221,6 +221,10 @@ export class MerchantSettlementStore {
   }
   payoutMethods() { return this.balance()?.payoutPolicy?.methods ?? (this.deductedFees ? [] : ['WAVE', 'ORANGE_MONEY']); }
   verificationAvailable() { return this.balance()?.payoutPolicy?.verificationAvailable ?? this.balance()?.providerAvailable ?? false; }
+  pendingVerification() {
+    this.balance();
+    return [...this.uncertain.keys()].some((scope) => scope.startsWith(this.org + ':'));
+  }
   blocked(targetId: string, direct = false) {
     return this.recoveryUnavailable || this.uncertain.has(this.org + ':' + (direct ? 'direct:' : '') + targetId)
       || this.history().some((p) => (direct ? (p as UnifiedPayout).directOrderId === targetId : p.campaignId === targetId)

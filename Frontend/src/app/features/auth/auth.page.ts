@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -10,11 +10,11 @@ import { Icon } from '../../shared/ui/icon';
 import { Select } from '../../shared/forms/select';
 import { ThemeService } from '../../core/theme/theme.service';
 import { ToastService } from '../../shared/feedback/toast.service';
-import { AuthShowcase } from './auth-showcase';
+import { AuthStory } from './auth-story';
 
 @Component({
   selector: 'g-auth-page',
-  imports: [FormsModule, RouterLink, Brand, Button, Input, Icon, Select, AuthShowcase],
+  imports: [FormsModule, RouterLink, Brand, Button, Input, Icon, Select, AuthStory],
   templateUrl: './auth.page.html',
   styleUrl: './auth.page.scss',
 })
@@ -40,6 +40,12 @@ export class AuthPage {
 
   readonly minPasswordCharacters = 15;
   readonly maxPasswordBytes = 72;
+  private active = true;
+  constructor() {
+    const phone = this.router.currentNavigation()?.extras.state?.['registeredPhone'];
+    if (!this.registerMode && typeof phone === 'string' && phone.length <= 40) this.phoneNumber = phone;
+    inject(DestroyRef).onDestroy(() => { this.active = false; this.password = ''; this.passwordConfirmation = ''; });
+  }
 
   passwordIsValid(): boolean {
     return (
@@ -90,15 +96,18 @@ export class AuthPage {
         });
         this.password = '';
         this.passwordConfirmation = '';
+        if (!this.active) return;
         this.toast.show('Demande prise en compte. Vous pouvez essayer de vous connecter.');
-        await this.router.navigateByUrl('/connexion');
+        await this.router.navigateByUrl('/connexion', { state: { registeredPhone: this.phoneNumber.trim() } });
       } else {
         await this.auth.login({ phoneNumber: this.phoneNumber.trim(), password: this.password });
         this.password = '';
+        if (!this.active) return;
         const target = this.route.snapshot.queryParamMap.get('returnUrl');
         await this.router.navigateByUrl(target?.startsWith('/app/') ? target : '/app/accueil');
       }
     } catch (e) {
+      if (!this.active) return;
       this.error.set(apiMessage(e));
     } finally {
       this.busy.set(false);

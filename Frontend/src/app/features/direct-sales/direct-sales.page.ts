@@ -10,14 +10,14 @@ import { apiMessage } from '../../core/http/api-error';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { money, variantLabel } from '../../shared/utils/display';
-import { DirectDeliveryMode, DirectDeliveryPolicy, DirectShippingSettings, DirectOffer, DirectSalesApi, DirectStorefront } from './direct-sales.api';
-import { SENEGAL_REGIONS } from '../checkout/senegal-localities';
+import { DirectOffer, DirectSalesApi, DirectStorefront } from './direct-sales.api';
+import { DeliverySettings } from './delivery-settings';
 import { DirectBatchPublisher } from './direct-batch-publisher';
 import { productGroups } from '../public-products/product-groups';
 
 @Component({
   selector: 'g-direct-sales-page',
-  imports: [FormsModule, RouterLink, Button, Icon, DirectBatchPublisher],
+  imports: [FormsModule, RouterLink, Button, Icon, DirectBatchPublisher, DeliverySettings],
   templateUrl: './direct-sales.page.html',
   styleUrl: './direct-sales.page.scss',
 })
@@ -30,14 +30,8 @@ export class DirectSalesPage {
 
   readonly store = signal<DirectStorefront | null>(null);
   readonly products = signal<ProductView[]>([]);
-  readonly deliveryPolicy = signal<DirectDeliveryPolicy | null>(null);
-  readonly shippingSettings = signal<DirectShippingSettings | null>(null);
-  shippingInputs: Record<string, string> = {};
   stockInputs: Record<string, string> = {};
   stockModes: Record<string, 'LIMITED' | 'UNLIMITED'> = {};
-  readonly deliveryRegions = SENEGAL_REGIONS.map((region) => region.name);
-  deliveryMode: DirectDeliveryMode = 'ALL';
-  deliverySelected: string[] = [];
   readonly page = signal(0);
   readonly totalPages = signal(0);
   readonly loading = signal(true);
@@ -83,16 +77,11 @@ export class DirectSalesPage {
       untracked(() => {
         this.store.set(null);
         this.products.set([]);
-        this.deliveryPolicy.set(null);
-        this.shippingSettings.set(null);
-        this.shippingInputs = {};
         this.stockInputs = {};
         this.stockModes = {};
         this.archiveTarget.set(null);
         this.adding.set(false); this.deliveryOpen.set(false);
         this.offerQuery.set(''); this.offerStatus.set('ALL'); this.catalogQuery = '';
-        this.deliveryMode = 'ALL';
-        this.deliverySelected = [];
         this.name = '';
         this.selectedVariant = '';
         this.priceXof = null;
@@ -138,14 +127,6 @@ export class DirectSalesPage {
       const store = await this.api.manager(id);
       if (!this.current(id, seq, generation)) return;
       this.setStore(store);
-      if (store.publicIdentifier) {
-        const policy = await this.api.deliveryPolicy(id);
-        if (!this.current(id, seq, generation)) return;
-        this.setDeliveryPolicy(policy);
-        const fees = await this.api.shippingFees(id);
-        if (!this.current(id, seq, generation)) return;
-        this.setShippingSettings(fees);
-      }
       await this.loadProducts(id, 0, seq, generation);
     } catch (error) {
       if (this.current(id, seq, generation)) this.error.set(apiMessage(error));
@@ -188,17 +169,6 @@ export class DirectSalesPage {
       const result = await action(id);
       if (!this.current(id, seq, generation)) return;
       this.setStore(result);
-      // A newly created storefront has no delivery policy until its first read.
-      if (result.publicIdentifier && !this.deliveryPolicy()) {
-        const policy = await this.api.deliveryPolicy(id);
-        if (!this.current(id, seq, generation)) return;
-        this.setDeliveryPolicy(policy);
-      }
-      if (result.publicIdentifier && !this.shippingSettings()) {
-        const fees = await this.api.shippingFees(id);
-        if (!this.current(id, seq, generation)) return;
-        this.setShippingSettings(fees);
-      }
       this.notice.set(success);
     } catch (error) {
       if (this.current(id, seq, generation)) this.error.set(apiMessage(error));
@@ -219,93 +189,6 @@ export class DirectSalesPage {
       return;
     }
     await this.mutate(id => this.api.stock(id, offer.id, offer.stockVersion!, available), 'Stock disponible enregistré.');
-  }
-
-  private setDeliveryPolicy(policy: DirectDeliveryPolicy) {
-    this.deliveryPolicy.set(policy);
-    this.deliveryMode = policy.mode;
-    this.deliverySelected = [...policy.allowedRegions];
-  }
-
-  toggleDeliveryRegion(region: string, checked: boolean) {
-    this.deliverySelected = checked
-      ? [...new Set([...this.deliverySelected, region])]
-      : this.deliverySelected.filter((name) => name !== region);
-  }
-
-  async saveDeliveryPolicy() {
-    const id = this.context.selectedId();
-    const old = this.deliveryPolicy();
-    if (!id || !old || this.busy()
-      || (this.deliveryMode === 'SELECTED' && !this.deliverySelected.length)) return;
-    const seq = this.request, generation = this.auth.generation();
-    this.busy.set(true);
-    this.error.set('');
-    this.notice.set('');
-    try {
-      const policy = await this.api.updateDeliveryPolicy(id, {
-        mode: this.deliveryMode,
-        allowedRegions: this.deliveryMode === 'SELECTED' ? this.deliverySelected : [],
-        version: old.version,
-      });
-      if (this.current(id, seq, generation)) {
-        this.setDeliveryPolicy(policy);
-        this.notice.set('Zones de livraison enregistrées.');
-      }
-    } catch (error) {
-      if (this.current(id, seq, generation)) this.error.set(apiMessage(error));
-    } finally {
-      if (this.current(id, seq, generation)) this.busy.set(false);
-    }
-  }
-
-  private setShippingSettings(settings: DirectShippingSettings) {
-    this.shippingSettings.set(settings);
-    this.shippingInputs = Object.fromEntries(
-      Object.entries(settings.regionFeesXof).map(([region, fee]) => [region, String(fee)]),
-    );
-  }
-
-  setShippingInput(region: string, raw: string | number | null) {
-    this.shippingInputs = { ...this.shippingInputs, [region]: raw === null ? '' : String(raw) };
-  }
-
-  get shippingRegions(): string[] {
-    return this.deliveryMode === 'SELECTED' ? this.deliverySelected : this.deliveryRegions;
-  }
-
-  async saveShippingFees() {
-    const id = this.context.selectedId();
-    const previous = this.shippingSettings();
-    if (!id || !previous || this.busy()) return;
-    const proposed: Record<string, number> = {};
-    for (const [region, raw] of Object.entries(this.shippingInputs)) {
-      if (!this.deliveryRegions.includes(region)) return;
-      if (raw.trim() === '') continue;
-      const value = Number(raw);
-      if (!Number.isSafeInteger(value) || value < 0 || value > 100000) {
-        this.error.set('Indiquez un montant entier entre 0 et 100 000 F CFA.');
-        return;
-      }
-      proposed[region] = value;
-    }
-    const seq = this.request, generation = this.auth.generation();
-    this.busy.set(true);
-    this.error.set('');
-    this.notice.set('');
-    try {
-      const next = await this.api.updateShippingFees(id, {
-        regionFeesXof: proposed, version: previous.version,
-      });
-      if (this.current(id, seq, generation)) {
-        this.setShippingSettings(next);
-        this.notice.set('Frais de livraison enregistrés.');
-      }
-    } catch (error) {
-      if (this.current(id, seq, generation)) this.error.set(apiMessage(error));
-    } finally {
-      if (this.current(id, seq, generation)) this.busy.set(false);
-    }
   }
 
   async saveName() {

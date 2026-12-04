@@ -153,6 +153,17 @@ class OpenApiConfiguration {
                                                                     operation.getParameters()) {
                                                                 if ("Idempotency-Key"
                                                                         .equals(p.getName())) {
+                                                                    if (path.equals(
+                                                                            "/api/organizations/{organizationId}/grouping-campaigns")) {
+                                                                        p.setRequired(false);
+                                                                        p.setDescription(
+                                                                                "Optional for legacy clients. UUID logical creation key: retry the same body to recover the current campaign without creating a duplicate. Changed content returns 409.");
+                                                                        p.setSchema(
+                                                                                new StringSchema()
+                                                                                        .format(
+                                                                                                "uuid"));
+                                                                        continue;
+                                                                    }
                                                                     p.setRequired(true);
                                                                     p.setDescription(
                                                                             "Unique logical-operation key; reuse unchanged on retry. Changed request content with the same key returns 409.");

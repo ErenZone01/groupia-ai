@@ -1,30 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { mockApi, noOverflow, session } from './api-mock';
 
-test('auth V3 : carrousel manuel et valeur métier expliquée sans promesse fictive', async ({ page }) => {
+test('auth V4.6 : aperçu commerçant distinct du formulaire, sans chiffres inventés', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockApi(page);
   await page.goto('/connexion');
 
-  const carousel = page.getByRole('region', { name: 'Découvrir les possibilités de Groupia' });
-  await expect(carousel.getByText('Groupages simplifiés')).toBeVisible();
-  await carousel.getByRole('button', { name: 'Slide suivant' }).click();
-  await expect(carousel.locator('.slide-kicker').getByText('Vente directe', { exact: true })).toBeVisible();
-  await expect(carousel.getByText('Catalogue et commandes directes')).toBeVisible();
-  await carousel.getByRole('button', { name: 'Slide suivant' }).click();
-  await expect(carousel.getByText('Un lien public', { exact: true })).toBeVisible();
-  await expect(carousel.getByText(/sans créer de compte/i)).toBeVisible();
-  await carousel.getByRole('button', { name: 'Slide précédent' }).click();
-  await expect(carousel.locator('.slide-kicker').getByText('Vente directe', { exact: true })).toBeVisible();
+  const story = page.getByRole('region', { name: 'Découvrir les possibilités de Groupia' });
+  await expect(story.getByText('Vente directe', { exact: true })).toBeVisible();
+  await expect(story.getByText('Groupages', { exact: true })).toBeVisible();
+  await expect(story.getByText('Commande sans compte client')).toBeVisible();
+  await expect(story.getByText('Illustration des fonctionnalités')).toBeVisible();
+  const left = await story.boundingBox(), form = await page.locator('.auth-form-side').boundingBox();
+  expect(left!.x + left!.width).toBeLessThan(form!.x);
   await noOverflow(page);
 });
 
-test('auth V3 : carrousel sur mobile reste compact, formulaire accessible', async ({ page }) => {
+test('auth V4.6 : formulaire mobile dédié et compact', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await mockApi(page);
   await page.goto('/inscription');
-  await expect(page.getByRole('region', { name: 'Découvrir les possibilités de Groupia' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Découvrir les possibilités de Groupia' })).not.toBeVisible();
   await expect(page.getByLabel('Prénom', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Date de naissance')).toBeVisible();
   await noOverflow(page);
@@ -46,6 +43,8 @@ test('auth V3 : inscription exige prénom, nom et naissance et ne publie pas la 
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(page).toHaveURL(/\/connexion$/);
+  await expect(page.getByLabel('Numéro de téléphone')).toHaveValue('+221771234567');
+  await expect(page.getByLabel('Mot de passe', { exact: true })).toHaveValue('');
   const registered = state.calls.find((call) => call.path === '/api/auth/register');
   expect(registered?.body).toEqual({
     phoneNumber: '+221771234567',

@@ -8,11 +8,11 @@
         Préparez votre campagne en quatre étapes. Rien n'est publié avant votre confirmation.
       </p>
     </div>
-    <span class="publication-badge"><span aria-hidden="true" class="status-dot"></span> Non publié</span>
+    <span class="publication-badge"><span aria-hidden="true" class="status-dot"></span> {{ recovery() ? 'À vérifier' : 'Non publié' }}</span>
   </header>
 
   <g-groupage-wizard-stepper [step]="step()" [visited]="visited()"
-    [saving]="saving()" [steps]="steps" (selected)="navigateTo($event)" />
+    [saving]="saving() || !!recovery() || recoveryBlocked()" [steps]="steps" (selected)="navigateTo($event)" />
 
   <div class="wizard-layout">
     <section class="wizard-panel" aria-label="Création du groupage">
@@ -245,22 +245,29 @@
       @if (error()) {
         <p class="wizard-error" role="alert">{{ error() }}</p>
       }
+      @if (recovery()) {
+        <div class="saved-draft" role="status">Une création est en cours de reprise. Son contenu est conservé : reprendre retrouve le même groupage et les offres déjà enregistrées.</div>
+      }
       @if (store.current()) {
         <div class="saved-draft" role="status">
-          Le brouillon existe déjà. Les offres enregistrées sont conservées.
-          <a [routerLink]="['/app/groupages', store.current()?.id]">Ouvrir le brouillon</a>
+          Le groupage existe déjà. Les offres enregistrées sont conservées.
+          <a [routerLink]="['/app/groupages', store.current()?.id]">Ouvrir le groupage enregistré</a>
         </div>
       }
       <footer class="wizard-footer">
         <span class="step-count">Étape {{ step() }} sur 4</span>
         <div class="footer-actions">
-          @if (step() > 1) {
+          @if (step() > 1 && !recovery() && !recoveryBlocked()) {
             <button gButton type="button" variant="secondary"
               [disabled]="saving() || !!store.current()" (click)="navigateTo(step() - 1)">
               Précédent
             </button>
           }
-          @if (step() < 4) {
+          @if (recovery(); as pending) {
+            <button gButton type="button" [disabled]="saving()" [loading]="saving()" (click)="save(pending.publish)">Reprendre l’enregistrement</button>
+          } @else if (recoveryBlocked()) {
+            <a gButton variant="secondary" routerLink="/app/groupages">Consulter mes groupages</a>
+          } @else if (step() < 4) {
             <button gButton type="button" [disabled]="saving()" (click)="next()">
               Continuer <g-icon name="arrow" />
             </button>
@@ -278,7 +285,7 @@
     </section>
 
     <g-groupage-wizard-summary [title]="previewTitle()"
-      [closingLabel]="closesAt ? dateLabel(date()) : 'À définir'"
+      [closingLabel]="date() ? dateLabel(date()) : 'À définir'"
       [transportLabel]="optionLabel(transportOptions, shipping().transportMode)"
       [rateLabel]="rateLabel()" [count]="lines().length" [progress]="progress()" />
   </div>

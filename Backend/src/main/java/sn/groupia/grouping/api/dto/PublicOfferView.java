@@ -15,4 +15,5 @@ public record PublicOfferView(
         long version,
         long priceRevision,
         CatalogVariantView catalog,
-        List<PublicProductImageView> images) {}
+        List<PublicProductImageView> images,
+        UUID productId) {}

@@ -90,6 +90,7 @@ class DirectStorefrontIntegrationTests {
                                 .andReturn());
         String offerId = draft.at("/offers/0/id").asText();
         assertThat(draft.at("/offers/0/published").asBoolean()).isFalse();
+        assertThat(draft.at("/offers/0/publicationStatus").asText()).isEqualTo("DRAFT");
 
         mvc.perform(get(publicPath(link))).andExpect(status().isNotFound());
         var published =
@@ -109,6 +110,7 @@ class DirectStorefrontIntegrationTests {
                                 .andExpect(status().isOk())
                                 .andReturn());
         assertThat(published.at("/offers/0/version").asLong()).isEqualTo(1);
+        assertThat(published.at("/offers/0/publicationStatus").asText()).isEqualTo("PUBLISHED");
 
         mvc.perform(get(publicPath(link)))
                 .andExpect(status().isOk())
@@ -117,6 +119,9 @@ class DirectStorefrontIntegrationTests {
                                         "Cache-Control",
                                         org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.offers[0].productName").value("Sac en cuir"))
+                .andExpect(jsonPath("$.offers[0].productId").value(product.path("id").asText()))
+                .andExpect(jsonPath("$.offers[0].variantId").value(variantId))
+                .andExpect(jsonPath("$.offers[0].id").value(offerId))
                 .andExpect(jsonPath("$.offers[0].priceXof").value(8500))
                 .andExpect(jsonPath("$.offers[0].published").value(true));
 
@@ -1779,6 +1784,309 @@ class DirectStorefrontIntegrationTests {
         organizationId = firstOrg;
         assertThat(stockCheckout(firstStore, "stock-first-shop-order", 1).getResponse().getStatus())
                 .isEqualTo(201);
+    }
+
+    @Test
+    void archiveAndRestoreKeepReservedStockAndNeverRepublishAutomatically() throws Exception {
+        var store = stockFixture(3);
+        String id = store.at("/offers/0/id").asText();
+        long version = store.at("/offers/0/version").asLong();
+        assertThat(stockCheckout(store, "archive-reserved-order", 1).getResponse().getStatus())
+                .isEqualTo(201);
+        long requests = jdbc.queryForObject("select count(*) from payment_requests", Long.class);
+        var archived =
+                body(
+                        authorized(
+                                        post(path() + "/offers/" + id + "/archive")
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("{\"version\":" + version + "}"))
+                                .andExpect(status().isOk())
+                                .andExpect(
+                                        jsonPath("$.offers[0].publicationStatus").value("ARCHIVED"))
+                                .andExpect(jsonPath("$.offers[0].published").value(false))
+                                .andReturn());
+        assertThat(
+                        jdbc.queryForObject(
+                                "select stock_committed from direct_offers where id=?",
+                                Long.class,
+                                UUID.fromString(id)))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from payment_requests", Long.class))
+                .isEqualTo(requests);
+        assertThat(stockCheckout(store, "archive-blocked-order", 1).getResponse().getStatus())
+                .isEqualTo(409);
+        authorized(
+                        put(path() + "/offers/" + id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"version\":"
+                                                + (version + 1)
+                                                + ",\"priceXof\":8500,\"published\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DIRECT_OFFER_ARCHIVED"));
+        authorized(
+                        post(path() + "/offers/" + id + "/restore")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"version\":" + version + "}"))
+                .andExpect(status().isConflict());
+        authorized(
+                        post(path() + "/offers/" + id + "/restore")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"version\":"
+                                                + archived.at("/offers/0/version").asLong()
+                                                + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offers[0].publicationStatus").value("HIDDEN"))
+                .andExpect(jsonPath("$.offers[0].published").value(false))
+                .andExpect(jsonPath("$.offers[0].stockAvailable").value(2));
+        mvc.perform(get(publicPath(store.path("publicIdentifier").asText())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void lifecycleRequiresManagementPermissionAndNeverInventsLegacyPublicationHistory()
+            throws Exception {
+        var store = stockFixture(1);
+        String id = store.at("/offers/0/id").asText();
+        jdbc.update(
+                "update direct_offers set published=false,was_published=null where id=?",
+                UUID.fromString(id));
+        authorized(get(path()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offers[0].publicationStatus").value("UNPUBLISHED"));
+        authorized(
+                        post(path() + "/offers/" + UUID.randomUUID() + "/archive")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"version\":1}"))
+                .andExpect(status().isNotFound());
+        jdbc.update(
+                "update organization_members set role='VIEWER' where organization_id=?",
+                organizationId);
+        authorized(
+                        post(path() + "/offers/" + id + "/archive")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"version\":1}"))
+                .andExpect(status().isForbidden());
+        assertThat(
+                        jdbc.queryForObject(
+                                "select archived from direct_offers where id=?",
+                                Boolean.class,
+                                UUID.fromString(id)))
+                .isFalse();
+    }
+
+    @Test
+    void batchIsAtomicAndReplayNeverOverwritesLaterStockOrPublication() throws Exception {
+        authorized(
+                        put(path())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"displayName\":\"Boutique\"}"))
+                .andExpect(status().isOk());
+        var first = product(organizationId, bearer, "Premier").at("/variants/0/id").asText();
+        var second = product(organizationId, bearer, "Second").at("/variants/0/id").asText();
+        var rows =
+                List.of(
+                        Map.of(
+                                "variantId",
+                                first,
+                                "priceXof",
+                                1000,
+                                "stockMode",
+                                "LIMITED",
+                                "available",
+                                3),
+                        Map.of("variantId", second, "priceXof", 2000, "stockMode", "UNLIMITED"));
+        var key = UUID.randomUUID();
+        var request = json.writeValueAsString(Map.of("offers", rows, "published", true));
+        var created = body(batch(key, request).andExpect(status().isOk()).andReturn());
+        assertThat(created.path("offers").size()).isEqualTo(2);
+        for (var offer : created.path("offers"))
+            assertThat(offer.path("publicationStatus").asText()).isEqualTo("PUBLISHED");
+        var offerId =
+                jdbc.queryForObject(
+                        "select id from direct_offers where product_variant_id=?",
+                        UUID.class,
+                        UUID.fromString(first));
+        jdbc.update(
+                "update direct_offers set stock_limit=8,published=false,archived=true,price_xof=9000 where id=?",
+                offerId);
+        batch(
+                        key,
+                        json.writeValueAsString(
+                                Map.of(
+                                        "offers",
+                                        List.of(rows.get(1), rows.get(0)),
+                                        "published",
+                                        true)))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select count(*) from direct_offers", Long.class))
+                .isEqualTo(2);
+        assertThat(
+                        jdbc.queryForObject(
+                                "select stock_limit from direct_offers where id=?",
+                                Long.class,
+                                offerId))
+                .isEqualTo(8);
+        assertThat(
+                        jdbc.queryForObject(
+                                "select archived from direct_offers where id=?",
+                                Boolean.class,
+                                offerId))
+                .isTrue();
+        assertThat(
+                        jdbc.queryForObject(
+                                "select price_xof from direct_offers where id=?",
+                                Long.class,
+                                offerId))
+                .isEqualTo(9000);
+        batch(key, json.writeValueAsString(Map.of("offers", rows, "published", false)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DIRECT_BATCH_KEY_REUSED"));
+        batch(UUID.randomUUID(), request).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from direct_orders", Long.class)).isZero();
+    }
+
+    @Test
+    void invalidBatchNeverCreatesPartialOffersAndChecksPermissionBeforeReplay() throws Exception {
+        authorized(
+                        put(path())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"displayName\":\"Boutique\"}"))
+                .andExpect(status().isOk());
+        var variant = product(organizationId, bearer, "Valide").at("/variants/0/id").asText();
+        var valid =
+                Map.of(
+                        "variantId",
+                        variant,
+                        "priceXof",
+                        1000,
+                        "stockMode",
+                        "LIMITED",
+                        "available",
+                        0);
+        batch(
+                        UUID.randomUUID(),
+                        json.writeValueAsString(
+                                Map.of(
+                                        "offers",
+                                        List.of(
+                                                valid,
+                                                Map.of(
+                                                        "variantId",
+                                                        UUID.randomUUID(),
+                                                        "priceXof",
+                                                        2000,
+                                                        "stockMode",
+                                                        "UNLIMITED")),
+                                        "published",
+                                        true)))
+                .andExpect(status().isConflict());
+        batch(
+                        UUID.randomUUID(),
+                        json.writeValueAsString(
+                                Map.of("offers", List.of(valid, valid), "published", true)))
+                .andExpect(status().isBadRequest());
+        batch(
+                        UUID.randomUUID(),
+                        json.writeValueAsString(
+                                Map.of(
+                                        "offers",
+                                        List.of(
+                                                Map.of(
+                                                        "variantId",
+                                                        variant,
+                                                        "priceXof",
+                                                        2000,
+                                                        "stockMode",
+                                                        "LIMITED")),
+                                        "published",
+                                        true)))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from direct_offers", Long.class)).isZero();
+        var key = UUID.randomUUID();
+        var request = json.writeValueAsString(Map.of("offers", List.of(valid), "published", false));
+        batch(key, request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offers[0].publicationStatus").value("DRAFT"))
+                .andExpect(jsonPath("$.offers[0].stockAvailable").value(0));
+        jdbc.update(
+                "update organization_members set role='VIEWER' where organization_id=?",
+                organizationId);
+        batch(key, request).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void batchIsScopedToAuthorizedShopAndRejectsForeignVariantsBeforeAnyWrite() throws Exception {
+        authorized(
+                        put(path())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"displayName\":\"Boutique\"}"))
+                .andExpect(status().isOk());
+        var ownVariant = product(organizationId, bearer, "Produit A").at("/variants/0/id").asText();
+        var otherBearer = token(account("+221781234567"));
+        var otherOrganization = organization(otherBearer, "Boutique B");
+        var foreignVariant =
+                product(otherOrganization, otherBearer, "Produit B").at("/variants/0/id").asText();
+        var request =
+                json.writeValueAsString(
+                        Map.of(
+                                "offers",
+                                List.of(
+                                        Map.of(
+                                                "variantId",
+                                                ownVariant,
+                                                "priceXof",
+                                                1000,
+                                                "stockMode",
+                                                "UNLIMITED")),
+                                "published",
+                                true));
+        mvc.perform(
+                        post(path() + "/offers/batch")
+                                .header("Idempotency-Key", UUID.randomUUID())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(request))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(
+                        post(path() + "/offers/batch")
+                                .header("Idempotency-Key", UUID.randomUUID())
+                                .header("Authorization", "Bearer " + otherBearer)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(request))
+                .andExpect(status().isForbidden());
+        batch(
+                        UUID.randomUUID(),
+                        json.writeValueAsString(
+                                Map.of(
+                                        "offers",
+                                        List.of(
+                                                Map.of(
+                                                        "variantId",
+                                                        ownVariant,
+                                                        "priceXof",
+                                                        1000,
+                                                        "stockMode",
+                                                        "UNLIMITED"),
+                                                Map.of(
+                                                        "variantId",
+                                                        foreignVariant,
+                                                        "priceXof",
+                                                        1000,
+                                                        "stockMode",
+                                                        "UNLIMITED")),
+                                        "published",
+                                        true)))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from direct_offers", Long.class)).isZero();
+    }
+
+    private ResultActions batch(UUID key, String request) throws Exception {
+        return authorized(
+                post(path() + "/offers/batch")
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request));
     }
 
     private JsonNode product(UUID organization, String authorization, String name)

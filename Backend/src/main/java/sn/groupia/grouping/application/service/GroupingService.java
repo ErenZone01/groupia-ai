@@ -388,7 +388,8 @@ public class GroupingService
                                             offer.getVersion(),
                                             offer.getPriceRevision(),
                                             snapshot.variant(),
-                                            publicImages);
+                                            publicImages,
+                                            snapshot.productId());
                                 })
                         .toList();
         return new PublicGroupingView(
@@ -454,6 +455,23 @@ public class GroupingService
     }
 
     private CampaignView view(GroupingCampaign campaign) {
+        var campaignOffers = offers.list(campaign.getOrganizationId(), campaign.getId());
+        var variantIds =
+                campaignOffers.stream()
+                        .map(GroupingOffer::getProductVariantId)
+                        .collect(Collectors.toSet());
+        var snapshots =
+                variantIds.isEmpty()
+                        ? Map.<UUID, sn.groupia.catalog.api.dto.CatalogCommercialSnapshot>of()
+                        : catalog.commercialSnapshots(campaign.getOrganizationId(), variantIds);
+        var productIds =
+                snapshots.values().stream()
+                        .map(sn.groupia.catalog.api.dto.CatalogCommercialSnapshot::productId)
+                        .collect(Collectors.toSet());
+        var images =
+                productIds.isEmpty()
+                        ? Map.<UUID, List<sn.groupia.media.api.dto.PublicProductImage>>of()
+                        : media.readyImages(campaign.getOrganizationId(), productIds);
         return new CampaignView(
                 campaign.getId(),
                 campaign.getOrganizationId(),
@@ -473,20 +491,29 @@ public class GroupingService
                 campaign.getCreatedAt(),
                 campaign.getUpdatedAt(),
                 campaign.getVersion(),
-                offers.list(campaign.getOrganizationId(), campaign.getId()).stream()
+                campaignOffers.stream()
                         .map(
-                                offer ->
-                                        new OfferView(
-                                                offer.getId(),
-                                                offer.getProductVariantId(),
-                                                offer.getCommercialLabel(),
-                                                offer.getUnitPrice(),
-                                                offer.getCurrency(),
-                                                offer.isActive(),
-                                                offer.getVersion(),
-                                                offer.getPriceRevision(),
-                                                offer.getCreatedAt(),
-                                                offer.getUpdatedAt()))
+                                offer -> {
+                                    var snapshot = snapshots.get(offer.getProductVariantId());
+                                    return new OfferView(
+                                            offer.getId(),
+                                            offer.getProductVariantId(),
+                                            offer.getCommercialLabel(),
+                                            offer.getUnitPrice(),
+                                            offer.getCurrency(),
+                                            offer.isActive(),
+                                            offer.getVersion(),
+                                            offer.getPriceRevision(),
+                                            offer.getCreatedAt(),
+                                            offer.getUpdatedAt(),
+                                            snapshot == null ? null : snapshot.productId(),
+                                            snapshot == null ? null : snapshot.sku(),
+                                            snapshot == null ? null : snapshot.variant(),
+                                            snapshot == null
+                                                    ? List.of()
+                                                    : images.getOrDefault(
+                                                            snapshot.productId(), List.of()));
+                                })
                         .toList());
     }
 }

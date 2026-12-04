@@ -1,0 +1,17 @@
+:host { display:grid; gap:16px; margin-top:16px; }
+fieldset { min-width:0; border:1px solid var(--border); border-radius:12px; padding:14px; }
+legend { padding:0 6px; font-weight:600; font-size:13px; }
+.products { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+.product { display:grid; align-content:start; gap:6px; }
+.choice { display:flex; align-items:center; gap:9px; min-height:44px; font-size:13px; }
+.choice input { width:18px; height:18px; accent-color:var(--accent); }
+small,p { color:var(--muted); font-size:12px; line-height:1.6; }
+.row,.common-price { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+.row label,.common-price label { display:grid; gap:6px; flex:1 1 150px; font-size:12px; }
+input,select { min-width:0; width:100%; min-height:44px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; }
+.review { background:var(--surface-alt); border:1px solid var(--border); border-radius:12px; padding:16px; }
+.review p { overflow-wrap:anywhere; }
+h3 { margin-top:0; font-size:15px; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.error { color:var(--danger); }
+@media(max-width:550px) { .actions button { width:100%; } }

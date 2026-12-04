@@ -2,6 +2,22 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 export const routes: Routes = [
   {
+    path: 'administration', canActivate: [authGuard],
+    loadComponent: () => import('./features/platform/platform-layout').then(m => m.PlatformLayout),
+    children: [
+      { path: '', title: 'Administration · Groupia', data: { mode: 'overview' },
+        loadComponent: () => import('./features/platform/platform.page').then(m => m.PlatformPage) },
+      { path: 'boutiques', title: 'Boutiques · Administration · Groupia', data: { mode: 'organizations' },
+        loadComponent: () => import('./features/platform/platform.page').then(m => m.PlatformPage) },
+      { path: 'abonnements', title: 'Abonnements · Administration · Groupia', data: { mode: 'subscriptions' },
+        loadComponent: () => import('./features/platform/platform.page').then(m => m.PlatformPage) },
+      { path: 'incidents', title: 'Incidents · Administration · Groupia',
+        loadComponent: () => import('./features/payments/saspay-incidents.page').then(m => m.SaspayIncidentsPage) },
+      { path: 'comptabilite', title: 'Comptabilité · Administration · Groupia',
+        loadComponent: () => import('./features/platform/platform-accounting.page').then(m => m.PlatformAccountingPage) },
+    ],
+  },
+  {
     path: 'paiement/retour',
     title: 'Retour du paiement sécurisé · Groupia',
     loadComponent: () =>
@@ -32,6 +48,16 @@ export const routes: Routes = [
     path: 'v/:publicIdentifier/panier',
     title: 'Mon panier · Vente directe · Groupia',
     loadComponent: () => import('./features/direct-sales/direct-cart.page').then((m) => m.DirectCartPage),
+  },
+  {
+    path: 'v/:publicIdentifier/produits/:productId', data: { mode: 'DIRECT' },
+    title: 'Produit · Vente directe · Groupia',
+    loadComponent: () => import('./features/public-products/public-product.page').then(m => m.PublicProductPage),
+  },
+  {
+    path: 'public/groupages/:publicIdentifier/produits/:productId', data: { mode: 'GROUPING' },
+    title: 'Produit · Groupage · Groupia',
+    loadComponent: () => import('./features/public-products/public-product.page').then(m => m.PublicProductPage),
   },
   {
     path: 'v/:publicIdentifier/recuperation',
@@ -110,6 +136,14 @@ export const routes: Routes = [
     loadComponent: () => import('./core/layout/manager-layout').then((m) => m.ManagerLayout),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'accueil' },
+      { path: 'parametres', title: 'Paramètres · Groupia', data: { mode: 'settings' },
+        loadComponent: () => import('./features/account/account.page').then(m => m.AccountPage) },
+      { path: 'profil', title: 'Mon profil · Groupia', data: { mode: 'profile' },
+        loadComponent: () => import('./features/account/account.page').then(m => m.AccountPage) },
+      { path: 'aide', title: 'Aide et assistance · Groupia', data: { mode: 'help' },
+        loadComponent: () => import('./features/account/account.page').then(m => m.AccountPage) },
+      { path: 'boutique/livraison', title: 'Livraison et tarifs · Groupia',
+        loadComponent: () => import('./features/boutique/delivery.page').then(m => m.DeliveryPage) },
       {
         path: 'accueil',
         title: 'Accueil · Groupia',
@@ -129,9 +163,19 @@ export const routes: Routes = [
           import('./features/boutique/boutique.page').then((m) => m.BoutiquePage),
       },
       {
+        path: 'ventes',
+        title: 'Mes ventes · Groupia',
+        loadComponent: () => import('./features/sales/sales.page').then((m) => m.SalesPage),
+      },
+      {
         path: 'vente-directe',
         title: 'Vente directe · Groupia',
         loadComponent: () => import('./features/direct-sales/direct-sales.page').then((m) => m.DirectSalesPage),
+      },
+      {
+        path: 'vente-directe/commandes/:orderId',
+        title: 'Commande directe · Groupia',
+        loadComponent: () => import('./features/direct-sales/direct-orders.page').then((m) => m.DirectOrdersPage),
       },
       {
         path: 'vente-directe/commandes',

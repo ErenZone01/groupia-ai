@@ -1,0 +1,44 @@
+<header class="page-heading"><h1>Commandes</h1><button gButton variant="ghost" (click)="reload()" [disabled]="store.loading() || !context.selectedId()">Actualiser</button></header>
+<nav class="activity-tabs" aria-label="Activité des commandes">
+  <button type="button" [attr.aria-pressed]="!filters().type" (click)="change({type: null, page: null})">Toutes @if (store.data(); as d) { <span>{{ (d.groupingCount ?? 0) + (d.directCount ?? 0) }}</span> }</button>
+  <button type="button" [attr.aria-pressed]="filters().type === 'DIRECT'" (click)="change({type: 'DIRECT', page: null, campaignId: null})">Vente directe @if (store.data(); as d) { <span>{{ d.directCount ?? 0 }}</span> }</button>
+  <button type="button" [attr.aria-pressed]="filters().type === 'GROUPING'" (click)="change({type: 'GROUPING', page: null})">Groupages @if (store.data(); as d) { <span>{{ d.groupingCount ?? 0 }}</span> }</button>
+</nav>
+<g-search-input label="Rechercher une commande" placeholder="Nom, numéro, article, groupage…" [value]="search()" (valueChange)="find($event)" />
+<div class="filters">
+  <label>État commercial <select gSelect [value]="filters().status ?? ''" (change)="change({status: $any($event.target).value || null, page: null})">
+    @for (item of statuses; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
+  </select></label>
+  <button gButton variant="ghost" (click)="reset()">Effacer</button>
+  <details class="more-filters"><summary>Plus de filtres</summary><div>
+    <label>Remise <select gSelect [value]="filters().fulfillment ?? ''" (change)="change({fulfillment: $any($event.target).value || null, page: null})">
+      <option value="">Toutes les remises</option>
+      @for (value of ['NOT_READY','PREPARING','READY_FOR_PICKUP','READY_FOR_DISPATCH','DISPATCHED','PICKED_UP','DELIVERED','CANCELLED']; track value) { <option [value]="value">{{ fulfillment(value) }}</option> }
+    </select></label>
+    <label>À partir du <input type="date" [value]="filters().from ?? ''" (change)="change({from: $any($event.target).value || null, page: null})" /></label>
+    <label>Avant le <input type="date" [value]="filters().to ?? ''" (change)="change({to: $any($event.target).value || null, page: null})" /></label>
+  </div></details>
+</div>
+@if (filters().campaignId) { <p class="scope">Commandes du groupage sélectionné <button gButton variant="ghost" (click)="change({campaignId: null, page: null})">Tous les groupages</button></p> }
+@if (!context.selectedId()) { <p role="status">Sélectionnez une boutique pour consulter ses commandes.</p> }
+@else if (store.loading()) { <g-skeleton /><g-skeleton /><p class="sr-only" role="status">Chargement des commandes…</p> }
+@else if (store.error()) { <section class="order-results"><p role="alert">{{ store.error() }}</p><button gButton (click)="reload()">Réessayer</button></section> }
+@else if (store.data(); as data) {
+  <section class="order-results" aria-label="Liste des commandes">
+    <div class="results-heading"><strong>{{ data.totalElements ?? 0 }} commande(s)</strong><span>Plus récentes</span></div>
+    @for (row of data.items ?? []; track row.type + ':' + row.id) {
+      <a class="central-order" [routerLink]="link(row)" [queryParams]="filters()" [attr.aria-label]="'Voir la commande ' + row.orderNumber">
+        <span class="initials" aria-hidden="true">{{ initials(row.customerName) }}</span>
+        <div class="person"><strong>{{ row.customerName || 'Cliente' }}</strong><span>{{ row.orderNumber }} · {{ row.type === 'DIRECT' ? 'Vente directe' : (row.campaignTitle || 'Groupage') }}</span><time [attr.datetime]="row.placedAt">{{ date(row.placedAt) }}</time></div>
+        <div class="amount"><strong>{{ money(row.amount, row.currency) }}</strong><small>{{ scope(row.amountScope) }}</small></div>
+        <span class="chevron" aria-hidden="true">›</span>
+        <div class="order-states"><g-badge [tone]="paymentTone(row.initialPaymentStatus)">{{ payment(row.initialPaymentStatus) }}</g-badge><span>{{ fulfillment(row.fulfillmentStatus) }}</span>
+          @if (row.shippingPaymentStatus) { <g-badge [tone]="paymentTone(row.shippingPaymentStatus)">{{ payment(row.shippingPaymentStatus, true) }}</g-badge> }
+          <span class="commercial">{{ commercial(row.commercialStatus) }}</span>
+        </div>
+        @if (row.previewProductIds?.length) { <div class="products"><g-order-product-preview [ids]="row.previewProductIds ?? []" [count]="row.itemCount ?? 0" [media]="store.media()" /></div> }
+      </a>
+    } @empty { <div class="empty"><h2>Aucune commande</h2><p>{{ filters().q || filters().status || filters().type || filters().campaignId ? 'Aucune commande ne correspond à vos filtres.' : 'Vos commandes de vente directe et de groupage apparaîtront ici.' }}</p></div> }
+  </section>
+  @if ((data.totalPages ?? 0) > 1) { <nav class="pagination" aria-label="Pagination des commandes"><button gButton variant="secondary" [disabled]="!data.page" (click)="change({page: (data.page ?? 0) - 1})">Précédente</button><span>Page {{ (data.page ?? 0) + 1 }} sur {{ data.totalPages }}</span><button gButton variant="secondary" [disabled]="(data.page ?? 0) + 1 >= (data.totalPages ?? 0)" (click)="change({page: (data.page ?? 0) + 1})">Suivante</button></nav> }
+}

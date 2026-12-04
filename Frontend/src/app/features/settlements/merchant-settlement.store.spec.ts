@@ -38,6 +38,7 @@ describe('Versements unifiés - vente directe', () => {
   let store: MerchantSettlementStore;
 
   beforeEach(() => {
+    sessionStorage.clear();
     session.set(1);
     const balance = {
       currency: 'XOF',
@@ -63,7 +64,7 @@ describe('Versements unifiés - vente directe', () => {
         MerchantSettlementStore,
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { generation: session } },
+        { provide: AuthService, useValue: { generation: session, commandScope: signal('test-session') } },
         { provide: MerchantSettlementControllerService, useValue: api },
       ],
     });
@@ -103,6 +104,7 @@ describe('Versements unifiés - vente directe', () => {
       canManageDestination: true,
       providerAvailable: true,
       payoutFeePolicy: 'DEDUCTED',
+      payoutPolicy: { mode: 'GENERAL', currency: 'XOF', maximumPerRequest: 3000, remainingDailyAllowance: 4000, directPayoutsEnabled: true, methods: ['WAVE'] },
     } as unknown as MerchantBalance;
     api.merchantBalance.mockReturnValue(of(b));
     await store.load('shop-1');
@@ -164,5 +166,44 @@ describe('Versements unifiés - vente directe', () => {
     store.clear();
     expect(store.directOrders()).toHaveLength(0);
     expect(store.balance()).toBeNull();
+  });
+
+  it('retains an uncertain request across store recreation and clears it only after terminal server history', async () => {
+    await store.load('shop-1');
+    const action = store.requestDirect('direct-order-1');
+    const post = http.expectOne('/api/organizations/shop-1/direct-orders/direct-order-1/merchant-payouts');
+    const key = post.request.headers.get('Idempotency-Key');
+    expect(sessionStorage.getItem('groupia.payout-pending:test-session:shop-1')).toContain(key);
+    post.error(new ProgressEvent('error'));
+    await action;
+    store.clear();
+    await store.load('shop-1');
+    expect(store.blocked('direct-order-1', true)).toBe(true);
+    await store.requestDirect('direct-order-1');
+    http.expectNone('/api/organizations/shop-1/direct-orders/direct-order-1/merchant-payouts');
+    api.merchantPayoutHistory.mockReturnValue(of([{ id: 'resolved', directOrderId: 'direct-order-1', status: 'NON_EXECUTE' }]));
+    await store.load('shop-1');
+    expect(store.blocked('direct-order-1', true)).toBe(false);
+    expect(sessionStorage.getItem('groupia.payout-pending:test-session:shop-1')).toBeNull();
+  });
+
+  it('does not send a new payout when durable recovery cannot be saved', async () => {
+    await store.load('shop-1');
+    const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Unavailable'); });
+    await store.requestDirect('direct-order-1');
+    http.expectNone('/api/organizations/shop-1/direct-orders/direct-order-1/merchant-payouts');
+    expect(store.error()).toContain('Aucun retrait envoyé');
+    storage.mockRestore();
+  });
+
+  it('uses configured limits above the former pilot ceiling and fails closed without policy', async () => {
+    await store.load('shop-1');
+    store.balance.update((b) => ({ ...b!, payoutFeePolicy: 'DEDUCTED' }));
+    expect(store.maximumAmount(20000)).toBe(0);
+    store.balance.update((b) => ({ ...b!, payoutPolicy: { mode: 'GENERAL', currency: 'XOF', maximumPerRequest: 5000, remainingDailyAllowance: 3500 } }));
+    expect(store.maximumAmount(20000)).toBe(3500);
+    expect(store.maximumAmount(2500)).toBe(2500);
+    store.balance.update((b) => ({ ...b!, payoutPolicy: { ...b!.payoutPolicy, mode: 'DISABLED' } }));
+    expect(store.maximumAmount(20000)).toBe(0);
   });
 });

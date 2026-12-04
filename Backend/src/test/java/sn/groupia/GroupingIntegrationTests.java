@@ -88,6 +88,129 @@ class GroupingIntegrationTests {
     }
 
     @Test
+    void creationReceiptReplaysCurrentStateWithoutReapplyingInitialValuesOrEntitlement()
+            throws Exception {
+        UUID key = UUID.randomUUID();
+        var input = Map.of("title", "Création à reprendre", "shippingTerms", fixedTerms());
+        var created =
+                body(
+                        perform(post(base()).header("Idempotency-Key", key), input)
+                                .andExpect(status().isCreated())
+                                .andReturn());
+        var current = open(addOffer(created, variantId, "2500"));
+        expireTrial();
+        var replay =
+                body(
+                        perform(post(base()).header("Idempotency-Key", key), input)
+                                .andExpect(status().isCreated())
+                                .andReturn());
+        assertThat(id(replay)).isEqualTo(id(created));
+        assertThat(replay.get("status").asText()).isEqualTo("OPEN");
+        assertThat(replay.get("version")).isEqualTo(current.get("version"));
+        assertThat(replay.get("offers").size()).isEqualTo(1);
+        assertThat(count("grouping_campaigns")).isEqualTo(1);
+        assertThat(count("grouping_creation_receipts")).isEqualTo(1);
+        perform(post(base()).header("Idempotency-Key", key), Map.of("title", "Un autre contenu"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GROUPING_CREATION_KEY_REUSED"));
+        perform(post(base()).header("Idempotency-Key", UUID.randomUUID()), input)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SUBSCRIPTION_REQUIRED"));
+        assertThat(count("grouping_creation_receipts")).isEqualTo(1);
+    }
+
+    @Test
+    void simultaneousCreationRetriesCommitOneCampaignAndReceipt() throws Exception {
+        UUID key = UUID.randomUUID();
+        var input = Map.of("title", "Une seule création");
+        Callable<Integer> operation =
+                () ->
+                        perform(post(base()).header("Idempotency-Key", key), input)
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
+        assertThat(race(operation, operation)).containsExactly(201, 201);
+        assertThat(count("grouping_campaigns")).isEqualTo(1);
+        assertThat(count("grouping_creation_receipts")).isEqualTo(1);
+    }
+
+    @Test
+    void creationReceiptRemainsTenantScopedAndRequiresCurrentManagementPermission()
+            throws Exception {
+        UUID key = UUID.randomUUID();
+        var input = Map.of("title", "Reprise privée");
+        var created =
+                body(
+                        perform(post(base()).header("Idempotency-Key", key), input)
+                                .andExpect(status().isCreated())
+                                .andReturn());
+        UUID second = organization(token, "Autre organisation");
+        var another =
+                body(
+                        perform(post(base(second)).header("Idempotency-Key", key), input)
+                                .andExpect(status().isCreated())
+                                .andReturn());
+        assertThat(id(another)).isNotEqualTo(id(created));
+        UUID outsider = account("+221779999999");
+        mvc.perform(
+                        withBody(post(base()).header("Idempotency-Key", key), input)
+                                .header("Authorization", "Bearer " + token(outsider)))
+                .andExpect(status().isForbidden());
+        jdbc.update(
+                "update organization_members set role='VIEWER' where organization_id=?",
+                organizationId);
+        perform(post(base()).header("Idempotency-Key", key), input)
+                .andExpect(status().isForbidden());
+        jdbc.update(
+                "update organization_members set role='OWNER',status='REVOKED',revoked_at=current_timestamp where organization_id=?",
+                organizationId);
+        perform(post(base()).header("Idempotency-Key", key), input)
+                .andExpect(status().isForbidden());
+        assertThat(count("grouping_campaigns")).isEqualTo(2);
+        assertThat(count("grouping_creation_receipts")).isEqualTo(2);
+    }
+
+    @Test
+    void invalidCreationDoesNotConsumeItsKeyAndLegacyRequestsRemainSupported() throws Exception {
+        UUID key = UUID.randomUUID();
+        perform(
+                        post(base()).header("Idempotency-Key", key),
+                        Map.of(
+                                "title",
+                                "Invalid",
+                                "shippingTerms",
+                                terms("UNKNOWN", "AFTER_FINAL_ASSESSMENT", "500")))
+                .andExpect(status().isBadRequest());
+        assertThat(count("grouping_creation_receipts")).isZero();
+        perform(post(base()).header("Idempotency-Key", key), Map.of("title", "Corrigé"))
+                .andExpect(status().isCreated());
+        perform(post(base()).header("Idempotency-Key", "invalid"), Map.of("title", "Refusé"))
+                .andExpect(status().isBadRequest());
+        create(Map.of("title", "Client historique"));
+        assertThat(count("grouping_campaigns")).isEqualTo(2);
+        assertThat(count("grouping_creation_receipts")).isEqualTo(1);
+    }
+
+    @Test
+    void merchantDetailIncludesStableCatalogIdentityWithoutChangingCommercialPrice()
+            throws Exception {
+        var campaign = addOffer(draft(), variantId, "1234");
+        var result = body(perform(get(path(campaign))).andExpect(status().isOk()).andReturn());
+        assertThat(result.at("/offers/0/productId").asText()).isEqualTo(id(product));
+        assertThat(result.at("/offers/0/catalog/productVariantId").asText())
+                .isEqualTo(variantId.toString());
+        assertThat(result.at("/offers/0/catalog/productName").asText()).isEqualTo("Produit public");
+        assertThat(result.at("/offers/0/unitPrice").decimalValue()).isEqualByComparingTo("1234");
+        assertThat(result.at("/offers/0/images").isArray()).isTrue();
+        jdbc.update(
+                "update products set status='ARCHIVED' where id=?", UUID.fromString(id(product)));
+        var archived = body(perform(get(path(campaign))).andExpect(status().isOk()).andReturn());
+        assertThat(archived.at("/offers/0/productId").asText()).isEqualTo(id(product));
+        assertThat(archived.at("/offers/0/catalog/usable").asBoolean()).isFalse();
+        assertThat(archived.at("/offers/0/unitPrice").decimalValue()).isEqualByComparingTo("1234");
+    }
+
+    @Test
     void expiredTrialBlocksNewBusinessButLeavesDraftEditsAndExistingOpenCampaignsAvailable()
             throws Exception {
         var draft = addOffer(draft(), variantId, "1000");
@@ -442,6 +565,9 @@ class GroupingIntegrationTests {
                         "customer");
         assertThat(published.get("offers").get(0).get("catalog").get("productName").asText())
                 .isEqualTo("Produit public");
+        assertThat(published.at("/offers/0/productId").asText()).isEqualTo(id(product));
+        assertThat(published.at("/offers/0/productVariantId").asText())
+                .isEqualTo(variantId.toString());
         assertThat(published.get("offers").get(0).get("version").asLong()).isZero();
         campaign =
                 body(

@@ -194,3 +194,15 @@ databaseChangeLog:
   - include:
       file: 065-direct-stock.sql
       relativeToChangelogFile: true
+  - include:
+      file: 066-platform-supervision.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 067-central-order-directory.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 068-direct-offer-lifecycle.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 069-grouping-creation-receipts.sql
+      relativeToChangelogFile: true

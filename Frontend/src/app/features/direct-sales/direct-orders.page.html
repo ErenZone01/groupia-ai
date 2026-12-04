@@ -1,15 +1,17 @@
 <header class="orders-head">
   <div>
     <p class="eyebrow">Vente directe · Espace gérante</p>
-    <h1>Commandes directes</h1>
+    <h1>{{ routeOrderId() ? 'Commande directe' : 'Commandes directes' }}</h1>
     <p>
       Suivez les commandes, les paiements vérifiés et la préparation de cette boutique,
       indépendamment des groupages.
     </p>
   </div>
-  <a class="back" routerLink="/app/vente-directe">← Retour à la boutique</a>
+  @if (routeOrderId()) { <a class="back" routerLink="/app/orders" [queryParams]="returnQuery()">← Toutes les commandes</a> }
+  @else { <a class="back" routerLink="/app/vente-directe">← Retour à la boutique</a> }
 </header>
 
+@if (!routeOrderId()) {
 <section class="orders-card" aria-label="Liste des commandes directes">
   <div class="section-head">
     <h2>Commandes reçues</h2>
@@ -81,12 +83,14 @@
     }
   }
 </section>
+}
 
 @if (detailLoading()) {
   <p class="detail-notice" role="status">Chargement des informations de la commande…</p>
 }
 @if (detailError()) {
   <p class="error" role="alert">{{ detailError() }}</p>
+  @if (routeOrderId(); as id) { <button type="button" (click)="open({id})">Réessayer</button> }
 }
 @if (detail(); as selected) {
   <section class="orders-card detail" aria-label="Détail de la commande">

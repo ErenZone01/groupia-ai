@@ -52,6 +52,11 @@
 .checkout-error a { text-decoration:underline; }
 .empty-checkout { display:grid; justify-items:start; gap:12px; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:24px; color:var(--muted); }
 .empty-checkout > g-icon { color:var(--primary); width:32px; height:32px; }
+.final-recap { padding: 20px; display: grid; gap: 16px; }
+.checkout-layout.review { grid-template-columns: minmax(0, 720px); justify-content: center; }
+.final-recap h2 { margin: 8px 0 0; font-size: 17px; }
+.accept-total { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.accept-total input { width: 22px; height: 22px; flex-shrink: 0; }
 @media (max-width:920px) {
   .checkout-layout { grid-template-columns:minmax(0,1fr); }
   .checkout-summary { position:static; }

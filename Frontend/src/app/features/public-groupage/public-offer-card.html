@@ -27,14 +27,15 @@
   </div>
   <div class="product-detail">
     <div class="product-state">
-      <g-badge [tone]="canAdd() ? 'positive' : 'neutral'">
-        {{ canAdd() ? 'Disponible' : 'Indisponible' }}
+      <g-badge [tone]="(productAvailable() ?? canAdd()) ? 'positive' : 'neutral'">
+        {{ (productAvailable() ?? canAdd()) ? 'Disponible' : 'Indisponible' }}
       </g-badge>
       @if (selectedQuantity()) {
         <span class="selected-tag">{{ selectedQuantity() }} dans ma sélection</span>
       }
     </div>
-    <h3>{{ label() }}</h3>
+    <h3>@if (productLink().length) { <a [routerLink]="productLink()">{{ label() }}</a> } @else { {{ label() }} }</h3>
+    @if (optionCount() === 1) {
     <p class="variant">{{ variantLabel(offer().catalog?.attributes) }}</p>
     <p class="price">{{ money(offer().unitPrice, offer().currency || group().currency) }}</p>
     @if (offer().catalog?.productDescription) {
@@ -44,5 +45,10 @@
       [disabled]="!canAdd() || selectedQuantity() >= 1000000" (click)="added.emit()">
       <g-icon name="plus" /> Ajouter à ma sélection
     </button>
+    } @else {
+      <p>{{ optionCount() }} options disponibles</p>
+      <p class="price">À partir de {{ money(minimum(), offer().currency || group().currency) }}</p>
+      <a gButton class="add-product" [routerLink]="productLink()">Choisir les options</a>
+    }
   </div>
 </article>

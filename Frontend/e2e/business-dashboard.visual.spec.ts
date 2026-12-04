@@ -7,7 +7,7 @@ for (const view of ['accueil', 'statistiques'])
   for (const width of [390, 1280])
     for (const theme of ['light', 'dark']) {
       for (const state of ['populated', 'empty', 'loading', 'error']) {
-        test(`capture ${view} ${width} ${theme} ${state}`, async ({ page }) => {
+        test(`capture ${view} ${width} ${theme} ${state}`, async ({ page }, info) => {
           await page.setViewportSize({ width, height: 960 });
           await page.addInitScript((value) => localStorage.setItem('groupia.theme', value), theme);
           await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -53,7 +53,7 @@ for (const view of ['accueil', 'statistiques'])
                   },
             );
           });
-          await page.route('**/organizations/*/orders?*', (route) => {
+          await page.route('**/organizations/*/commerce/orders?*', (route) => {
             if (state === 'loading')
               return new Promise<void>(() => {
                 /* Capture the loading skeleton. */
@@ -71,6 +71,7 @@ for (const view of ['accueil', 'statistiques'])
                           id: '10000000-0000-4000-8000-000000000001',
                           orderNumber: 'GRP-000000000025',
                           initialAmountDue: 18500,
+                          amount: 18500, type: 'DIRECT', amountScope: 'TOTAL', initialPaymentStatus: 'SETTLED',
                           currency: 'XOF',
                           status: 'CONFIRMED',
                           placedAt: '2026-12-21T08:00:00Z',
@@ -79,6 +80,7 @@ for (const view of ['accueil', 'statistiques'])
                           id: '10000000-0000-4000-8000-000000000002',
                           orderNumber: 'GRP-000000000024',
                           initialAmountDue: 45000,
+                          amount: 45000, type: 'GROUPING', amountScope: 'INITIAL', initialPaymentStatus: 'PENDING',
                           currency: 'XOF',
                           status: 'PENDING_PAYMENT',
                           placedAt: '2026-12-20T11:00:00Z',
@@ -92,14 +94,14 @@ for (const view of ['accueil', 'statistiques'])
           });
           await page.goto(phase === 'before' ? '/app/accueil' : `/app/${view}`);
           await expect(page.locator('h1')).toContainText(
-            phase === 'before' ? 'Vue d’ensemble' : view === 'accueil' ? 'Accueil' : 'Statistiques',
+            phase === 'before' ? 'Vue d’ensemble' : view === 'accueil' ? 'Bonjour Awa' : 'Statistiques',
           );
           if (state === 'populated' && (phase === 'before' || view === 'accueil'))
             await expect(page.locator('g-recent-orders li')).toHaveCount(2);
           if (state === 'empty' && phase === 'after' && view === 'accueil') {
-            await expect(page.getByRole('heading', { name: 'Votre premier groupage commence ici' })).toBeVisible();
-            await expect(page.getByRole('link', { name: 'Préparer mon catalogue' })).toBeVisible();
-            await expect(page.locator('.activity-preview, .recent-panel, .operational-snapshot')).toHaveCount(0);
+            await expect(page.getByRole('heading', { name: 'Préparer vos ventes' })).toBeVisible();
+            await expect(page.getByRole('link', { name: 'Ajouter vos produits au catalogue' })).toBeVisible();
+            await expect(page.locator('.activity, .recent-panel')).toHaveCount(2);
           } else if (state === 'empty' && phase === 'before')
             await expect(
               page.getByRole('heading', { name: 'Aucune commande pour le moment.' }),
@@ -108,22 +110,22 @@ for (const view of ['accueil', 'statistiques'])
           if (state === 'loading') await expect(page.getByRole('status').first()).toBeVisible();
           if (state === 'populated' || (state === 'empty' && view === 'statistiques'))
             await expect(
-              page.locator(view === 'statistiques' ? '.metric-value' : '.preview-values'),
+              page.locator(view === 'statistiques' ? '.metric-value' : '.metrics'),
             ).not.toHaveCount(0);
           await page.evaluate(() => document.fonts.ready);
           await noOverflow(page);
           await page.screenshot({
-            path: `docs/product-ux-v2/captures/${phase}-${view}-${width}-${theme}-${state}.png`,
+            path: info.outputPath(`${phase}-${view}-${width}-${theme}-${state}.png`),
             fullPage: true,
           });
           if (phase === 'after' && state === 'populated') {
             await page.screenshot({
-              path: `docs/product-ux-v2/captures/after-${view}-${width}-${theme}-viewport.png`,
+              path: info.outputPath(`after-${view}-${width}-${theme}-viewport.png`),
             });
             if (view === 'accueil' && width === 390) {
-              await page.locator('.activity-preview').scrollIntoViewIfNeeded();
+              await page.locator('.activity').scrollIntoViewIfNeeded();
               await page.screenshot({
-                path: `docs/product-ux-v2/captures/after-accueil-390-${theme}-activity.png`,
+                path: info.outputPath(`after-accueil-390-${theme}-activity.png`),
               });
             }
           }

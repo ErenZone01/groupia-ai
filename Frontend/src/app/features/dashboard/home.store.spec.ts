@@ -44,7 +44,7 @@ describe('Accueil : requêtes bornées et contexte', () => {
   const groupRequest = (org = 'a') =>
     http.expectOne(`/api/organizations/${org}/grouping-campaigns?page=0&size=20`);
   const ordersRequest = (org = 'a') =>
-    http.expectOne(`/api/organizations/${org}/orders?page=0&size=3`);
+    http.expectOne(`/api/organizations/${org}/commerce/orders?page=0&size=3`);
   const populate = () => {
     groupRequest().flush({
       totalElements: 1,

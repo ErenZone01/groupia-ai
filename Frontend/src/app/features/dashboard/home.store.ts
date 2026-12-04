@@ -1,11 +1,10 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Observable, timeout } from 'rxjs';
 import { AuthControllerService } from '../../api/generated/services/auth-controller.service';
-import { CatalogControllerService, GroupingControllerService } from '../../api/generated/services';
+import { CatalogControllerService, GroupingControllerService, CentralOrdersControllerService } from '../../api/generated/services';
 import { CampaignSummary } from '../../api/generated/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
-import { OrdersApi } from '../orders/orders-api';
 
 /** Component lifetime only. A result is visible only while its entire context key matches. */
 function resource<T>(key: () => string, request: () => Observable<T>) {
@@ -63,7 +62,7 @@ export class HomeStore {
   private readonly profileApi = inject(AuthControllerService);
   private readonly grouping = inject(GroupingControllerService);
   private readonly catalog = inject(CatalogControllerService);
-  private readonly ordersApi = inject(OrdersApi);
+  private readonly ordersApi = inject(CentralOrdersControllerService);
   private readonly key = computed(() =>
     this.auth.signedIn() && this.context.selectedId()
       ? `${this.auth.generation()}:${this.context.selectedId()}`
@@ -79,7 +78,7 @@ export class HomeStore {
     this.grouping.list2({ organizationId: this.context.selectedId()!, page: 0, size: 20 }),
   );
   readonly orders = resource(this.key, () =>
-    this.ordersApi.list(this.context.selectedId()!, { size: 3 }),
+    this.ordersApi.centralOrders({organizationId: this.context.selectedId()!, page: 0, size: 3}),
   );
   readonly products = resource(
     () => (this.key() && this.groups.value()?.totalElements === 0 ? this.key() : ''),

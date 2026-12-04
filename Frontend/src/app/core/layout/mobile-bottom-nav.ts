@@ -52,10 +52,24 @@ export class MobileBottomNav {
   private touchY = 0;
   readonly secondaryActive = computed(() => {
     this.url();
+    if (this.primary.some((item) => this.isPrimaryActive(item.path))) return false;
     return this.sections.some((section) =>
       section.items.some((item) => this.router.isActive(item.path, this.matchOptions)),
     );
   });
+
+  isPrimaryActive(path: string): boolean {
+    this.url();
+    const paths = path === '/app/ventes'
+      ? [path, '/app/groupages', '/app/vente-directe']
+      : path === '/app/versements'
+        ? [path, '/app/paiements', '/app/encaissements-fournisseurs'] : [path];
+    return paths.some((candidate) => this.router.isActive(candidate, this.matchOptions));
+  }
+
+  requestMenu(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) this.menu.requestOpen(event.currentTarget);
+  }
 
   constructor() {
     effect(() => {

@@ -5,14 +5,13 @@ import { LogisticsPanel } from './logistics-panel';
 import { SupplierSummaryPanel } from '../orders/supplier-summary-panel';
 import { OrdersPanel } from '../orders/orders-panel';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { DOCUMENT } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { GroupiaApi } from '../../api/groupia-api';
-import { ProductMediaApi } from '../catalog/product-media.api';
 import { ProductMediaSummary } from '../../api/generated/models';
 import { ProductView, OfferView, CampaignLifecycleView } from '../../api/generated/models';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { apiMessage } from '../../core/http/api-error';
 import { GroupageStore, GroupageLine } from './groupage.store';
 import { ProductPicker } from './product-picker';
@@ -39,6 +38,7 @@ import {
   providers: [GroupageStore],
   imports: [
     RouterLink,
+    NgTemplateOutlet,
     OrdersPanel,
     SupplierSummaryPanel,
     LogisticsPanel,
@@ -63,21 +63,45 @@ import {
 export class GroupageDetailPage {
   readonly store = inject(GroupageStore);
   readonly context = inject(BoutiqueContextService);
-  private readonly api = inject(GroupiaApi);
-  private readonly mediaApi = inject(ProductMediaApi);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
   readonly loading = signal(true);
   readonly error = signal('');
-  readonly catalogError = signal('');
-  readonly products = signal<ProductView[]>([]);
-  readonly media = signal<Record<string, ProductMediaSummary>>({});
+  readonly catalogError = computed(() => this.store.current()?.offers?.some((offer) => !offer.catalog)
+    ? 'Certains détails du catalogue ne sont plus disponibles. Les prix du groupage restent conservés.' : '');
+  // Use the campaign's batched projection, including archived products, instead of loading the whole catalog.
+  readonly products = computed<ProductView[]>(() => {
+    const products = new Map<string, ProductView>();
+    for (const offer of this.store.current()?.offers ?? []) {
+      if (!offer.productId || !offer.catalog) continue;
+      const product = products.get(offer.productId) ?? {
+        id: offer.productId, name: offer.catalog.productName,
+        description: offer.catalog.productDescription, variants: [],
+      };
+      if (!product.variants!.some((variant) => variant.id === offer.productVariantId))
+        product.variants!.push({ id: offer.productVariantId, sku: offer.sku,
+          attributes: offer.catalog.attributes, active: offer.catalog.usable });
+      products.set(offer.productId, product);
+    }
+    return [...products.values()];
+  });
+  private readonly failedImages = signal<ReadonlySet<string>>(new Set());
+  readonly media = computed<Record<string, ProductMediaSummary>>(() => Object.fromEntries(
+    (this.store.current()?.offers ?? []).filter((offer) => !!offer.productId)
+      .map((offer) => [offer.productId!, {
+        productId: offer.productId, primaryThumbnailUrl: this.thumbnail(offer) || undefined,
+      }]),
+  ));
   readonly showAllOffers = signal(false);
   readonly visibleOffers = computed(() => this.showAllOffers()
     ? (this.store.current()?.offers ?? [])
     : (this.store.current()?.offers ?? []).slice(0, 4));
   private readonly requestedTab = this.route.snapshot.queryParamMap.get('tab');
+  readonly space = signal(this.requestedTab ? 'dossier' : 'suivi');
+  readonly spaces = [{ id: 'suivi', label: 'Suivi' }, { id: 'dossier', label: 'Dossier' }];
+  readonly expandedAction = signal(false);
   readonly tab = signal(
     this.requestedTab === 'overview' || this.requestedTab === 'settings'
       ? 'info'
@@ -204,6 +228,7 @@ export class GroupageDetailPage {
   private readonly id = computed(() => this.params().get('id')!);
   private sequence = 0;
   constructor() {
+    inject(DestroyRef).onDestroy(() => { ++this.sequence; });
     effect(() => {
       const current = this.store.current();
       if (!current) return;
@@ -213,17 +238,22 @@ export class GroupageDetailPage {
     effect(() => {
       const id = this.context.selectedId();
       this.id();
-      if (id) void this.load(id);
+      this.auth.generation();
+      untracked(() => {
+        ++this.sequence;
+        this.store.reset(); this.failedImages.set(new Set());
+        this.expandedAction.set(false); this.confirmingClose.set(false); this.adding.set(false);
+        if (id) void this.load(id);
+        else { this.loading.set(false); this.error.set(''); }
+      });
     });
   }
   async load(id = this.context.selectedId()!) {
     const seq = ++this.sequence;
     this.loading.set(true);
     this.error.set('');
-    this.products.set([]);
-    this.media.set({});
+    this.failedImages.set(new Set());
     this.showAllOffers.set(false);
-    this.catalogError.set('');
     try {
       await this.store.load(id, this.id());
     } catch (e) {
@@ -236,55 +266,25 @@ export class GroupageDetailPage {
     }
     if (seq !== this.sequence) return;
     this.loading.set(false);
-    try {
-      const products = await this.api.allProducts(id);
-      if (seq !== this.sequence || id !== this.context.selectedId()) return;
-      this.products.set(products);
-      const productIds = [...new Set((this.store.current()?.offers ?? []).flatMap((offer) =>
-        products.filter((p) => p.variants?.some((v) => v.id === offer.productVariantId))
-          .map((p) => p.id).filter((value): value is string => !!value)))];
-      if (productIds.length) {
-        try {
-          const summaries = await this.mediaApi.batch(id, productIds);
-          if (seq === this.sequence && id === this.context.selectedId())
-            this.media.set(Object.fromEntries(summaries.filter((m) => !!m.productId)
-              .map((m) => [m.productId!, m])));
-        } catch {
-          // Les photos sont facultatives : ne pas bloquer les offres.
-        }
-      }
-    } catch {
-      if (seq === this.sequence)
-        this.catalogError.set(
-          'Les noms des produits ne sont pas disponibles. Réessayez pour les actualiser.',
-        );
-    }
   }
   thumbnail(offer: OfferView) {
-    const product = this.products().find((p) =>
-      p.variants?.some((v) => v.id === offer.productVariantId));
-    return product?.id ? (this.media()[product.id]?.primaryThumbnailUrl ?? '') : '';
+    const image = offer.images?.[0];
+    const url = image?.thumbnailUrl || image?.displayUrl || '';
+    return this.failedImages().has(url) ? '' : url;
   }
   thumbnailFailed(offer: OfferView) {
-    const product = this.products().find((p) =>
-      p.variants?.some((v) => v.id === offer.productVariantId));
-    if (product?.id)
-      this.media.update((map) => ({
-        ...map, [product.id!]: { ...map[product.id!], primaryThumbnailUrl: undefined },
-      }));
+    const url = this.thumbnail(offer);
+    if (url) this.failedImages.update((failed) => new Set([...failed, url]));
   }
   label(offer: OfferView) {
     return (
       offer.commercialLabel ||
-      this.products().find((p) => p.variants?.some((v) => v.id === offer.productVariantId))?.name ||
+      offer.catalog?.productName ||
       'Produit du groupage'
     );
   }
   variant(offer: OfferView) {
-    const v = this.products()
-      .flatMap((p) => p.variants ?? [])
-      .find((v) => v.id === offer.productVariantId);
-    return v ? variantLabel(v.attributes) : 'Détails du produit indisponibles';
+    return offer.catalog ? variantLabel(offer.catalog.attributes) : 'Détails du produit indisponibles';
   }
   excluded() {
     return (this.store.current()?.offers ?? []).map((o) => o.productVariantId!);
@@ -293,13 +293,16 @@ export class GroupageDetailPage {
     const id = this.context.selectedId();
     if (!id || this.store.busy()) return;
     this.error.set('');
+    const seq = this.sequence, generation = this.auth.generation();
     try {
       const result = action === 'open' ? await this.store.open(id) : await this.store.close(id);
+      if (seq !== this.sequence || generation !== this.auth.generation()) return;
       this.confirmingClose.set(false);
       this.toast.show(
         result.status === 'OPEN' ? 'Votre groupage est en ligne 🎉' : 'Les commandes sont fermées.',
       );
     } catch (e) {
+      if (seq !== this.sequence || generation !== this.auth.generation()) return;
       this.error.set(apiMessage(e));
       this.toast.show(apiMessage(e), 'error');
     }
@@ -308,11 +311,14 @@ export class GroupageDetailPage {
     const id = this.context.selectedId();
     if (!id || this.store.busy()) return;
     this.error.set('');
+    const seq = this.sequence, generation = this.auth.generation();
     try {
       await this.store.add(id, line);
+      if (seq !== this.sequence || generation !== this.auth.generation()) return;
       this.adding.set(false);
       this.toast.show('Produit ajouté au groupage.');
     } catch (e) {
+      if (seq !== this.sequence || generation !== this.auth.generation()) return;
       this.error.set(apiMessage(e));
       this.toast.show(apiMessage(e), 'error');
     }
@@ -330,10 +336,15 @@ export class GroupageDetailPage {
   }
   async copy() {
     try {
-      await this.document.defaultView?.navigator.clipboard.writeText(this.publicUrl());
+      if (!this.document.defaultView?.navigator.clipboard || !this.publicUrl()) throw new Error('Clipboard unavailable');
+      await this.document.defaultView.navigator.clipboard.writeText(this.publicUrl());
       this.toast.show('Lien copié.');
     } catch {
       this.toast.show('Copie indisponible. Sélectionnez le lien pour le copier.', 'error');
     }
   }
+  showSection(section: string) {
+    this.tab.set(section); this.space.set('dossier'); this.expandedAction.set(false);
+  }
+  showPriority() { this.tab.set(this.priorityTab()); this.expandedAction.set(true); }
 }

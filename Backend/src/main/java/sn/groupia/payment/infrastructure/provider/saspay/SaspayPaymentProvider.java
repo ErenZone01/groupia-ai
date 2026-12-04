@@ -21,6 +21,7 @@ public final class SaspayPaymentProvider implements PaymentProvider {
     private final boolean allowFractionalXofFees;
     private final URI publicBaseUrl;
     private final boolean legacySoftpayForTests;
+    private final sn.groupia.payment.application.service.SaspayTechnicalEmailPolicy contactPolicy;
 
     SaspayPaymentProvider(
             SaspayClient client,
@@ -69,6 +70,28 @@ public final class SaspayPaymentProvider implements PaymentProvider {
             boolean allowFractionalXofFees,
             URI publicBaseUrl,
             boolean legacySoftpayForTests) {
+        this(
+                client,
+                properties,
+                quotes,
+                json,
+                clock,
+                allowFractionalXofFees,
+                publicBaseUrl,
+                legacySoftpayForTests,
+                sn.groupia.payment.application.service.SaspayTechnicalEmailPolicy.disabled());
+    }
+
+    SaspayPaymentProvider(
+            SaspayClient client,
+            SaspayProperties properties,
+            PaymentQuoteStore quotes,
+            ObjectMapper json,
+            Clock clock,
+            boolean allowFractionalXofFees,
+            URI publicBaseUrl,
+            boolean legacySoftpayForTests,
+            sn.groupia.payment.application.service.SaspayTechnicalEmailPolicy contactPolicy) {
         if (legacySoftpayForTests && properties.isLive())
             throw new IllegalArgumentException(
                     "Legacy Softpay fixture must never use LIVE credentials");
@@ -80,6 +103,7 @@ public final class SaspayPaymentProvider implements PaymentProvider {
         this.clock = clock;
         this.allowFractionalXofFees = allowFractionalXofFees;
         this.publicBaseUrl = publicBaseUrl;
+        this.contactPolicy = contactPolicy;
     }
 
     public String name() {
@@ -195,13 +219,17 @@ public final class SaspayPaymentProvider implements PaymentProvider {
      */
     public ProviderObservation initiate(ProviderInstruction i) {
         if (legacySoftpayForTests) return initiateLegacySoftpayForTests(i);
+        String payerEmail =
+                contactPolicy.outboundEmail(
+                        i.checkout() == null ? null : i.checkout().email(),
+                        i.target() == null ? null : i.target().type());
         if (i.checkout() == null
                 || i.checkout().feeQuoteId() != null
                 || i.checkout().customerName() == null
                 || i.checkout().customerName().isBlank()
-                || i.checkout().email() == null
-                || !i.checkout().email().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
-                || i.checkout().email().length() > 254)
+                || payerEmail == null
+                || !payerEmail.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+                || payerEmail.length() > 254)
             throw new SaspayException("SASPAY_HOSTED_CONTACT_REQUIRED");
         if (i.amount() == null || i.amount().signum() <= 0 || !"XOF".equals(i.currency()))
             throw new SaspayException("SASPAY_HOSTED_AMOUNT_INVALID");
@@ -214,7 +242,7 @@ public final class SaspayPaymentProvider implements PaymentProvider {
         payload.put("currency", i.currency());
         payload.put("country", "SN");
         payload.put("description", i.checkout().businessReference());
-        payload.put("customer_email", i.checkout().email());
+        payload.put("customer_email", payerEmail);
         payload.put("customer_name", i.checkout().customerName());
         if (i.checkout().phone() != null && !i.checkout().phone().isBlank())
             payload.put("customer_phone", i.checkout().phone());

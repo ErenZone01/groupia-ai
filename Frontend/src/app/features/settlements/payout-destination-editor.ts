@@ -8,12 +8,12 @@ import { Select } from '../../shared/forms/select';
   imports: [FormsModule, Button, Input, Select],
   template: `
     <form class="form-stack" (ngSubmit)="submit()">
+      @if (!methods().length) { <p role="status">Aucun moyen de retrait n’est actuellement configuré.</p> }
       <fieldset [disabled]="busy()">
         <legend>Nouvelle destination de versement</legend>
         <label
           >Méthode<select gSelect name="method" [(ngModel)]="method">
-            <option value="WAVE">Wave</option>
-            <option value="ORANGE_MONEY">Orange Money</option>
+            @for (value of methods(); track value) { <option [value]="value">{{ value === 'WAVE' ? 'Wave' : 'Orange Money' }}</option> }
           </select></label
         >
         <label
@@ -69,13 +69,14 @@ import { Select } from '../../shared/forms/select';
 })
 export class PayoutDestinationEditor {
   readonly busy = input(false);
+  readonly methods = input<readonly string[]>(['WAVE', 'ORANGE_MONEY']);
   readonly save = output<{ method: string; phone: string; holder: string; confirmed: boolean }>();
   method = 'WAVE';
   phone = '';
   holder = '';
   confirmed = false;
   valid() {
-    return this.confirmed && !!this.phone.trim() && !!this.holder.trim() && !this.busy();
+    return this.confirmed && this.methods().includes(this.method) && !!this.phone.trim() && !!this.holder.trim() && !this.busy();
   }
   submit() {
     if (!this.valid()) return;

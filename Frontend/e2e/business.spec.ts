@@ -17,7 +17,7 @@ for (const [width, theme] of [
     ).toBeVisible();
     await page.getByLabel('Nom de la boutique').fill('La boutique de Mame');
     await page.getByRole('button', { name: 'Créer ma boutique' }).click();
-    await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bonjour Awa', exact: true })).toBeVisible();
     await page.goto('/app/products');
     await page.getByRole('button', { name: 'Ajouter un produit', exact: true }).click();
     await page.getByLabel('Nom du produit').fill('Chemise en lin');
@@ -45,9 +45,10 @@ for (const [width, theme] of [
     await page.screenshot({ path: `artifacts/wizard-${width}-${theme}.png`, fullPage: true });
     await page.getByRole('button', { name: 'Publier le groupage', exact: true }).click();
     await expect(
-      page.getByRole('region', { name: 'Partager le groupage' }),
+      page.getByRole('button', { name: 'Partager', exact: true }),
     ).toBeVisible();
     expect(state.groups[0].version).toBe(99);
+    await page.getByText('Aperçu et lien public', { exact: true }).click();
     const publicLink = page.getByRole('link', { name: 'Voir comme une cliente' });
     await expect(publicLink).toHaveAttribute('href', '/public/groupages/' + publicId);
     await publicLink.click();
@@ -128,8 +129,9 @@ test('création produit avec options et SKU facultatif', async ({ page }) => {
   await page.getByRole('button', { name: 'Ajouter un produit', exact: true }).click();
   await page.getByLabel('Nom du produit').fill('Chaussures');
   await page.getByRole('button', { name: 'Ajouter une option', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Option', exact: true }).selectOption('shoeSize');
-  await page.getByLabel('Valeur', { exact: true }).fill('42');
+  await page.getByRole('combobox', { name: 'Type d’option 1', exact: true }).selectOption('shoeSize');
+  await page.getByLabel('Valeur de l’option 1', { exact: true }).fill('42');
+  await page.getByRole('button', { name: 'Ajouter la valeur à l’option 1' }).click();
   await page.getByRole('button', { name: 'Créer le produit', exact: true }).click();
   await page.getByRole('button', { name: 'Fermer', exact: true }).click();
   await page.getByRole('button', { name: /Variantes/ }).click();
@@ -144,7 +146,7 @@ test('conflit de version actualise sans republier automatiquement', async ({ pag
   await expect(page.getByRole('alert')).toContainText('actualisé');
   expect(state.calls.filter((c) => c.path.endsWith('/open'))).toHaveLength(1);
   await page.getByRole('button', { name: 'Publier le groupage', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Partager le groupage' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Partager', exact: true })).toBeVisible();
 });
 test('page non commandable et variante désactivée', async ({ page }) => {
   await mockApi(page, { orderable: false, status: 'CLOSED' });
@@ -161,7 +163,7 @@ for (const width of [360, 768, 1440])
       await session(page);
       await mockApi(page, { status: 'OPEN' });
       for (const [path, title, name] of [
-        ['/app/products', 'Vos produits', 'catalogue'],
+        ['/app/products', 'Catalogue', 'catalogue'],
         ['/app/groupages', 'Groupages', 'groupages'],
         ['/app/groupages/' + groupId, 'Les essentiels de la rentrée', 'detail'],
         ['/public/groupages/' + publicId, 'Les essentiels de la rentrée', 'public'],
@@ -184,6 +186,7 @@ test('brouillon puis ajout depuis le détail, prix et fermeture versionnés', as
   const state = await mockApi(page);
   state.groups[0].offers = [];
   await page.goto('/app/groupages/' + groupId);
+  await page.getByRole('tab', { name: 'Dossier', exact: true }).click();
   await page.getByRole('tab', { name: 'Offres', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Aucune offre' })).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter une offre', exact: true }).click();
@@ -195,8 +198,10 @@ test('brouillon puis ajout depuis le détail, prix et fermeture versionnés', as
   await page.getByLabel('Prix dans ce groupage (F CFA)').fill('6000');
   await page.getByRole('button', { name: 'Enregistrer le prix', exact: true }).click();
   expect(state.groups[0].offers?.[0]?.unitPrice).toBe(6000);
+  await page.getByRole('tab', { name: 'Suivi', exact: true }).click();
   await page.getByRole('button', { name: 'Publier le groupage', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Partager le groupage' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Partager', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Dossier', exact: true }).click();
   await page.getByRole('tab', { name: 'Commandes', exact: true }).click();
   await page.getByRole('button', { name: 'Fermer les commandes', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
@@ -230,8 +235,8 @@ test('production : connexion et client généré fonctionnels', async ({ page })
   await page.getByLabel('Numéro de téléphone').fill('+221771234567');
   await page.getByLabel('Mot de passe', { exact: true }).fill('une phrase suffisamment longue');
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bonjour Awa', exact: true })).toBeVisible();
   await page.goto('http://127.0.0.1:4300/app/products');
   await expect(page.getByRole('heading', { name: 'Chemise en lin', exact: true })).toBeVisible();
-  expect(state.calls.some((c) => c.path.endsWith('/products'))).toBe(true);
+  expect(state.calls.some((c) => c.path.endsWith('/products/search'))).toBe(true);
 });

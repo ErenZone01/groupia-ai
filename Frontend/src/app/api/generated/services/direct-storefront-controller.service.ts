@@ -12,6 +12,10 @@ import { StrictHttpResponse } from '../strict-http-response';
 
 import { add } from '../fn/direct-storefront-controller/add';
 import { Add$Params } from '../fn/direct-storefront-controller/add';
+import { archiveDirectOffer } from '../fn/direct-storefront-controller/archive-direct-offer';
+import { ArchiveDirectOffer$Params } from '../fn/direct-storefront-controller/archive-direct-offer';
+import { createDirectOfferBatch } from '../fn/direct-storefront-controller/create-direct-offer-batch';
+import { CreateDirectOfferBatch$Params } from '../fn/direct-storefront-controller/create-direct-offer-batch';
 import { getDirectDeliveryPolicy } from '../fn/direct-storefront-controller/get-direct-delivery-policy';
 import { GetDirectDeliveryPolicy$Params } from '../fn/direct-storefront-controller/get-direct-delivery-policy';
 import { getPublicDirectDeliveryPolicy } from '../fn/direct-storefront-controller/get-public-direct-delivery-policy';
@@ -26,6 +30,8 @@ import { PublicStore$Params } from '../fn/direct-storefront-controller/public-st
 import { quote } from '../fn/direct-storefront-controller/quote';
 import { Quote } from '../models/quote';
 import { Quote$Params } from '../fn/direct-storefront-controller/quote';
+import { restoreDirectOffer } from '../fn/direct-storefront-controller/restore-direct-offer';
+import { RestoreDirectOffer$Params } from '../fn/direct-storefront-controller/restore-direct-offer';
 import { stock } from '../fn/direct-storefront-controller/stock';
 import { Stock$Params } from '../fn/direct-storefront-controller/stock';
 import { Storefront } from '../models/storefront';
@@ -251,6 +257,87 @@ export class DirectStorefrontControllerService extends BaseService {
    */
   add(params: Add$Params, context?: HttpContext): Observable<Storefront> {
     const resp = this.add$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<Storefront>): Storefront => r.body)
+    );
+  }
+
+  /** Path part for operation `restoreDirectOffer()` */
+  static readonly RestoreDirectOfferPath = '/api/organizations/{organizationId}/direct-store/offers/{offerId}/restore';
+
+  /**
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `restoreDirectOffer()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  restoreDirectOffer$Response(params: RestoreDirectOffer$Params, context?: HttpContext): Observable<StrictHttpResponse<Storefront>> {
+    const obs = restoreDirectOffer(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `restoreDirectOffer$Response()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  restoreDirectOffer(params: RestoreDirectOffer$Params, context?: HttpContext): Observable<Storefront> {
+    const resp = this.restoreDirectOffer$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<Storefront>): Storefront => r.body)
+    );
+  }
+
+  /** Path part for operation `archiveDirectOffer()` */
+  static readonly ArchiveDirectOfferPath = '/api/organizations/{organizationId}/direct-store/offers/{offerId}/archive';
+
+  /**
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `archiveDirectOffer()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  archiveDirectOffer$Response(params: ArchiveDirectOffer$Params, context?: HttpContext): Observable<StrictHttpResponse<Storefront>> {
+    const obs = archiveDirectOffer(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `archiveDirectOffer$Response()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  archiveDirectOffer(params: ArchiveDirectOffer$Params, context?: HttpContext): Observable<Storefront> {
+    const resp = this.archiveDirectOffer$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<Storefront>): Storefront => r.body)
+    );
+  }
+
+  /** Path part for operation `createDirectOfferBatch()` */
+  static readonly CreateDirectOfferBatchPath = '/api/organizations/{organizationId}/direct-store/offers/batch';
+
+  /**
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `createDirectOfferBatch()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  createDirectOfferBatch$Response(params: CreateDirectOfferBatch$Params, context?: HttpContext): Observable<StrictHttpResponse<Storefront>> {
+    const obs = createDirectOfferBatch(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `createDirectOfferBatch$Response()` instead.
+   *
+   * This method sends `application/json` and handles request body of type `application/json`.
+   */
+  createDirectOfferBatch(params: CreateDirectOfferBatch$Params, context?: HttpContext): Observable<Storefront> {
+    const resp = this.createDirectOfferBatch$Response(params, context);
     return resp.pipe(
       map((r: StrictHttpResponse<Storefront>): Storefront => r.body)
     );

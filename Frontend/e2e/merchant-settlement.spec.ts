@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { mockApi, session, shopId, groupId, noOverflow } from './api-mock';
+import type { MerchantBalance } from '../src/app/api/generated/models';
 async function setup(
   page: Page,
   options: { enabled?: boolean; role?: string; open?: boolean; deficit?: boolean } = {},
@@ -28,7 +29,7 @@ async function setup(
       canManageDestination: !options.role || options.role === 'OWNER',
       providerAvailable: options.enabled ?? false,
       campaigns: [campaign],
-    },
+    } as MerchantBalance,
     destination: {
       id: 'destination',
       method: 'WAVE',
@@ -40,6 +41,8 @@ async function setup(
     changes: [] as any[],
     lost: false,
     delay: 0,
+    deducted: false,
+    quoted: 0,
   };
   if (options.deficit) {
     Object.assign(state.balance, { collectedBalance: -500, availableForPayout: 0, deficit: 500 });
@@ -68,10 +71,17 @@ async function setup(
     }
     if (path.endsWith('/merchant-payouts') && request.method() === 'GET')
       return reply(state.history);
+    if (path.endsWith('/merchant-payout-quote')) {
+      state.quoted = Number(new URL(request.url()).searchParams.get('amount'));
+      return reply({ quoteId: 'quote-fixture', destinationId: state.destination.id, method: 'WAVE',
+        maskedPhone: state.destination.maskedPhone, grossAmount: state.quoted, providerFee: 125,
+        netAmount: state.quoted - 125, currency: 'XOF', feeChargeMode: 'DEDUCTED',
+        expiresAt: new Date(Date.now() + 180000).toISOString() });
+    }
     if (path.endsWith('/merchant-payouts') && request.method() === 'POST') {
       const body = request.postDataJSON();
       state.posts.push(body);
-      expect(body).toEqual({ destinationId: 'destination', confirmed: true });
+      expect(body).toEqual({ destinationId: 'destination', confirmed: true, ...(state.deducted ? { feeQuoteId: 'quote-fixture' } : {}) });
       expect(request.headers()['idempotency-key']).toMatch(/^[a-f0-9-]{36}$/);
       if (state.delay) await new Promise((resolve) => setTimeout(resolve, state.delay));
       state.history = [
@@ -109,6 +119,40 @@ async function setup(
   });
   return state;
 }
+
+for (const [width, theme] of [[390, 'dark'], [1280, 'light']] as const) {
+  test(`finances V4.6 : onglets et plafond serveur ${width} ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript((value) => localStorage.setItem('groupia.theme', value), theme);
+    const state = await setup(page, { enabled: true });
+    state.deducted = true;
+    state.balance.payoutFeePolicy = 'DEDUCTED';
+    state.balance.payoutPolicy = { mode: 'GENERAL', currency: 'XOF', maximumPerRequest: 5000,
+      remainingDailyAllowance: 3500, methods: ['WAVE'], directPayoutsEnabled: true, verificationAvailable: true };
+    await page.goto('/app/versements');
+    await expect(page.getByRole('heading', { name: 'Finances', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Aperçu', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Encaissements', exact: true })).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`finances-v46-${width}-${theme}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'Retirer mes fonds', exact: true }).click();
+    await page.getByRole('button', { name: /^Retirer / }).filter({ hasText: '25' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Montant à retirer (FCFA)')).toHaveValue('3500');
+    await expect(dialog.getByRole('button', { name: 'Confirmer le versement' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Calculer les frais' }).click();
+    await expect(dialog.getByLabel('Détail des frais de retrait SasPay')).toContainText('125');
+    expect(state.quoted).toBe(3500);
+    await dialog.getByRole('button', { name: 'Confirmer le versement' }).click();
+    await expect(page.getByRole('tab', { name: 'Retraits', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: /Versement en cours/ })).toBeVisible();
+    expect(state.posts).toHaveLength(1);
+    await page.reload();
+    await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Retirer / }).filter({ hasText: '0' })).toBeDisabled();
+    expect(state.posts).toHaveLength(1);
+  });
+}
 for (const width of [360, 1280])
   for (const theme of ['light', 'dark'] as const) {
     test('solde, destination et clavier ' + width + ' ' + theme, async ({ page }) => {
@@ -116,11 +160,13 @@ for (const width of [360, 1280])
       await page.emulateMedia({ colorScheme: theme });
       const state = await setup(page);
       await page.goto('/app/versements');
+  await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
       await expect(
         page.getByRole('heading', { name: 'Solde boutique', exact: true }),
       ).toBeVisible();
       await expect(page.getByText(/versements sont actuellement indisponibles/)).toBeVisible();
       await expect(page.getByRole('button', { name: /Recevoir/ })).toBeDisabled();
+      await page.getByText('Détail du solde', { exact: true }).click();
       await expect(page.getByText(/hors montant marchand/).first()).toBeVisible();
       await page.getByRole('button', { name: 'Configurer la destination' }).click();
       await page.getByLabel('Nom du titulaire').fill('Nouvelle titulaire');
@@ -147,6 +193,7 @@ for (const width of [360, 1280])
 test('manager consulte la destination sans pouvoir la modifier', async ({ page }) => {
   await setup(page, { role: 'MANAGER', enabled: true });
   await page.goto('/app/versements');
+  await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
   await expect(page.getByText(/Seule la propriétaire/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Configurer la destination' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Recevoir/ })).toHaveCount(0);
@@ -154,12 +201,14 @@ test('manager consulte la destination sans pouvoir la modifier', async ({ page }
 test('viewer ne peut pas demander de versement', async ({ page }) => {
   await setup(page, { role: 'VIEWER', enabled: true });
   await page.goto('/app/versements');
+  await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Solde boutique', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Recevoir/ })).toHaveCount(0);
 });
 test('fonds OPEN visibles mais indisponibles', async ({ page }) => {
   await setup(page, { open: true, enabled: true });
   await page.goto('/app/versements');
+  await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
   await expect(page.getByText('Fonds disponibles après clôture des ventes.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Recevoir/ })).toBeDisabled();
 });
@@ -170,20 +219,24 @@ test('solde négatif bloque une nouvelle demande', async ({ page }) => {
       new URL(response.url()).pathname.endsWith('/merchant-balance') && response.status() === 200,
   );
   await page.goto('/app/versements');
+  await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
   await balanceLoaded;
-  await expect(page.getByText(/Solde à compenser/).first()).toBeVisible();
+  await expect(page.locator('.finance-grid > g-card > .notice')).toContainText('Solde à compenser');
+  await expect(page.locator('.finance-grid > g-card > .notice')).toBeVisible();
   await expect(page.getByRole('button', { name: /Recevoir/ })).toBeDisabled();
 });
 test('confirmation, réservation, double clic et vérification serveur', async ({ page }) => {
   const state = await setup(page, { enabled: true });
   state.delay = 400;
   await page.goto('/app/versements');
+  await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
   await page.getByRole('button', { name: /Recevoir/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/4567/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Confirmer le versement' }).dblclick();
   await expect(page.getByRole('heading', { name: /Versement en cours/ })).toBeVisible();
   expect(state.posts).toHaveLength(1);
+  await page.getByRole('tab', { name: 'Aperçu', exact: true }).click();
   await expect(page.getByRole('button', { name: /Recevoir/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: /J.ai reçu/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Vérifier le versement' }).click();
@@ -194,9 +247,11 @@ test('réponse réseau perdue : recharge sans second payout', async ({ page }) =
   const state = await setup(page, { enabled: true });
   state.lost = true;
   await page.goto('/app/versements');
+  await page.getByRole('button', { name: 'Voir les fonds', exact: true }).click();
   await page.getByRole('button', { name: /Recevoir/ }).click();
   await page.getByRole('button', { name: 'Confirmer le versement' }).click();
   await expect(page.getByRole('heading', { name: /À vérifier/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Aperçu', exact: true }).click();
   await expect(page.getByRole('button', { name: /Recevoir/ })).toBeDisabled();
   expect(state.posts).toHaveLength(1);
 });

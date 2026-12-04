@@ -26,6 +26,15 @@ class OrderingController {
         this.payments = payments;
     }
 
+    @PostMapping("/api/public/groupings/{publicIdentifier}/checkout-preview")
+    @io.swagger.v3.oas.annotations.Operation(operationId = "previewGroupingCheckout")
+    ResponseEntity<CheckoutPreview> preview(
+            @PathVariable UUID publicIdentifier, @RequestBody CheckoutCommand command) {
+        return ResponseEntity.ok()
+                .header("Cache-Control", "no-store")
+                .body(checkout.preview(publicIdentifier, command));
+    }
+
     @PostMapping("/api/public/groupings/{publicIdentifier}/checkout")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(

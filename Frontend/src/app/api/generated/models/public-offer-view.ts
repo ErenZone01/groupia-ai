@@ -11,6 +11,7 @@ export interface PublicOfferView {
   images?: Array<PublicProductImageView>;
   offerId?: string;
   priceRevision?: number;
+  productId?: string;
   productVariantId?: string;
   unitPrice?: number;
   version?: number;

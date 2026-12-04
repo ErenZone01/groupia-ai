@@ -6,10 +6,11 @@ import { apiMessage } from '../../core/http/api-error';
 import { Input } from '../../shared/forms/input';
 import { Button } from '../../shared/ui/button';
 import { VariantEditor, VariantDraft, newVariant } from './variant-editor';
+import { ProductVariantManager } from './product-variant-manager';
 
 @Component({
   selector: 'g-product-edit-form',
-  imports: [FormsModule, Input, Button, VariantEditor],
+  imports: [FormsModule, Input, Button, VariantEditor, ProductVariantManager],
   template: `
     <form #form="ngForm" (ngSubmit)="save()" class="form-stack">
       <p class="eyebrow">Catalogue / Produit</p>
@@ -39,6 +40,10 @@ import { VariantEditor, VariantDraft, newVariant } from './variant-editor';
           (click)="cancelled.emit()">Annuler</button>
       </div>
     </form>
+    @if (latest; as current) {
+      <g-product-variant-manager [organizationId]="organizationId()" [product]="current"
+        (changed)="variantsChanged($event)" />
+    }
     <section class="variant-add" aria-labelledby="variant-add-title">
       <h3 id="variant-add-title">Ajouter une variante</h3>
       <p class="muted">Chaque nouvelle variante possède ses propres options (couleur, taille…).
@@ -97,6 +102,10 @@ export class ProductEditForm implements OnInit {
 
   ngOnInit() {
     this.setDraft(this.product());
+  }
+  variantsChanged(product: ProductView) {
+    this.latest = product;
+    this.variantAdded.emit(product);
   }
 
   changed() {

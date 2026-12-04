@@ -51,6 +51,18 @@ class CatalogController {
         return catalog.list(organizationId, status, page, size);
     }
 
+    @GetMapping("/search")
+    @io.swagger.v3.oas.annotations.Operation(operationId = "searchCatalog")
+    CatalogSearchPage search(
+            @PathVariable UUID organizationId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) @Size(max = 160) String query,
+            @RequestParam(defaultValue = "RECENT") String sort,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return catalog.search(organizationId, status, query, sort, page, size);
+    }
+
     @GetMapping("/{productId}")
     ProductView get(@PathVariable UUID organizationId, @PathVariable UUID productId) {
         return catalog.get(organizationId, productId);

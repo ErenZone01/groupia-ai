@@ -39,7 +39,8 @@ export class CartStore {
       this.group.set(null);
     }
   }
-  add(group: PublicGroupingView, offer: PublicOfferView) {
+  add(group: PublicGroupingView, offer: PublicOfferView, quantity = 1): boolean {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) return false;
     if (group.publicIdentifier) this.select(group.publicIdentifier);
     this.group.set(group);
     if (
@@ -51,11 +52,13 @@ export class CartStore {
       offer.unitPrice! < 0 ||
       !Number.isSafeInteger(offer.priceRevision)
     )
-      return;
+      return false;
     const found = this.items().find((i) => i.offer.offerId === offer.offerId);
-    if (found) this.quantity(offer.offerId, found.quantity + 1);
-    else if (this.items().length < 100)
-      this.save([...this.items(), { offer: structuredClone(offer), quantity: 1 }]);
+    if (found && found.quantity + quantity > 1000000) return false;
+    if (!found && this.items().length >= 100) return false;
+    if (found) this.quantity(offer.offerId, found.quantity + quantity);
+    else this.save([...this.items(), { offer: structuredClone(offer), quantity }]);
+    return true;
   }
   quantity(id: string, quantity: number) {
     if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1000000) return;

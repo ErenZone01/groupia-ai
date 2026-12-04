@@ -30,11 +30,11 @@
           <div><strong>Commande</strong><small>Enregistrée</small></div>
         </div>
         <div class="progress-step">
-          <span class="step-marker" [class.complete]="order.status === 'CONFIRMED' || order.status === 'COMPLETED'"
-            [class.current]="order.status === 'PENDING_PAYMENT'" aria-hidden="true">
-            {{ order.status === 'CONFIRMED' || order.status === 'COMPLETED' ? '✓' : '2' }}
+          <span class="step-marker" [class.complete]="view.initialPaymentStatus === 'SETTLED'"
+            [class.current]="view.initialPaymentStatus === 'PENDING'" aria-hidden="true">
+            {{ view.initialPaymentStatus === 'SETTLED' ? '✓' : '2' }}
           </span>
-          <div><strong>Paiement</strong><small>{{ order.status === 'CONFIRMED' || order.status === 'COMPLETED' ? 'Reçu' : status(order.status) }}</small></div>
+          <div><strong>Paiement</strong><small>{{ view.initialPaymentStatus === 'SETTLED' ? 'Reçu' : financialLabel(view.initialPaymentStatus) }}</small></div>
         </div>
         <div class="progress-step">
           <span class="step-marker"
@@ -83,7 +83,7 @@
         <section id="order-payment" class="panel" aria-labelledby="payment-heading">
           <div class="panel-head">
             <h2 id="payment-heading">Paiement et montants</h2>
-            <g-badge [tone]="tone(order.status)">{{ payment(order.status) }}</g-badge>
+            <g-badge [tone]="financialTone(view.initialPaymentStatus)">{{ financialLabel(view.initialPaymentStatus) }}</g-badge>
           </div>
           <dl class="amounts">
             <div><dt>Sous-total produits</dt><dd>{{ money(order.goodsSubtotal, order.currency) }}</dd></div>
@@ -91,6 +91,7 @@
             <div><dt>Transport initial</dt><dd>{{ money(order.initialShippingChargeAmount, order.currency) }}</dd></div>
             <div class="total"><dt>Total initial</dt><dd>{{ money(order.initialAmountDue, order.currency) }}</dd></div>
           </dl>
+          @if (view.shippingPaymentStatus) { <p><g-badge [tone]="financialTone(view.shippingPaymentStatus)">{{ financialLabel(view.shippingPaymentStatus, true) }}</g-badge></p> }
           <details class="secondary-details">
             <summary>Comprendre ces montants</summary>
             <p>Ces montants sont ceux enregistrés au moment de la commande.

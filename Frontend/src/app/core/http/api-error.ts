@@ -10,6 +10,7 @@ export function rejectedFeeQuote(error: unknown): boolean {
   );
 }
 const messages: Record<string, string> = {
+  GROUPING_CREATION_KEY_REUSED: 'Cette création a déjà été enregistrée avec un autre contenu. Consultez vos groupages avant de poursuivre.',
   MEDIA_DISABLED: 'Les images ne sont pas encore disponibles pour cette boutique.',
   MEDIA_LIMIT_REACHED: 'Un produit peut contenir cinq images maximum.',
   MEDIA_GALLERY_VERSION_CONFLICT: 'La galerie a changé. Son ordre a été rechargé ; réessayez.',

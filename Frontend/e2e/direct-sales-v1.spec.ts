@@ -93,12 +93,12 @@ test('vente directe : publication, prix fixe et lien stable dans le contexte de 
       const body = request.postDataJSON();
       store.offers.unshift({
         id: offerId, variantId: body.variantId, priceXof: body.priceXof,
-        published: false, version: 0, productName: 'Chemise en lin',
+        published: false, publicationStatus: 'DRAFT', version: 0, productName: 'Chemise en lin',
         attributes: {}, saleUnit: 'UNIT', usable: true, imageUrl: null,
       });
     } else if (method === 'PUT' && url.pathname.endsWith('/' + offerId)) {
       const input = request.postDataJSON();
-      store.offers[0] = { ...store.offers[0], ...input, version: 1 };
+      store.offers[0] = { ...store.offers[0], ...input, publicationStatus: input.published ? 'PUBLISHED' : 'HIDDEN', version: 1 };
     } else if (method !== 'GET') throw new Error('Unexpected request: ' + method);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(store) });
   });
@@ -108,10 +108,14 @@ test('vente directe : publication, prix fixe et lien stable dans le contexte de 
   await expect(page.getByLabel('Lien permanent de votre boutique')).toHaveValue(
     new URL('/v/' + publicIdentifier, page.url()).href,
   );
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await page.getByText('Ajout unitaire en brouillon', {exact:true}).click();
   await page.getByLabel('Produit et variante').selectOption(variantId);
   await page.getByLabel('Prix fixe en F CFA').fill('8500');
   await page.getByRole('button', { name: 'Ajouter en brouillon' }).click();
-  await expect(page.getByText('Brouillon / masquée')).toBeVisible();
+  await page.locator('summary.product-summary').click();
+  await expect(page.getByText('Brouillon', {exact:true})).toBeVisible();
+  await page.getByText('Gérer cette option', {exact:true}).click();
   await page.getByRole('button', { name: 'Publier', exact: true }).click();
   await expect(page.getByText('Publiée', { exact: true })).toBeVisible();
   await noOverflow(page);

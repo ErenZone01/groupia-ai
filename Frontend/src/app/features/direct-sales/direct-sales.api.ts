@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
-import type { PaymentFeeQuoteView, PaymentAttemptRecoveryView } from '../../api/generated/models';
+import type { Offer, PaymentFeeQuoteView, PaymentAttemptRecoveryView } from '../../api/generated/models';
 
 export type DirectDeliveryMode = 'ALL' | 'SELECTED' | 'DISABLED';
 
@@ -46,7 +46,7 @@ export interface DirectDeliveryCoverage {
   boundarySource: string;
 }
 
-export interface DirectOffer {
+export interface DirectOffer extends Pick<Offer, 'productId' | 'publicationStatus' | 'archived' | 'images'> {
   stockAvailable?: number | null;
   stockVersion?: number;
   id: string;
@@ -174,6 +174,11 @@ export interface DirectStorefront {
   offers: DirectOffer[];
 }
 
+export interface DirectBatchCommand {
+  published: boolean;
+  offers: { variantId: string; priceXof: number; stockMode: 'LIMITED' | 'UNLIMITED'; available: number | null }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class DirectSalesApi {
   private readonly http = inject(HttpClient);
@@ -197,6 +202,14 @@ export class DirectSalesApi {
         priceXof,
       }),
     );
+  }
+  batch(organizationId: string, key: string, command: DirectBatchCommand) {
+    return firstValueFrom(this.http.post<DirectStorefront>(this.privatePath(organizationId) + '/offers/batch',
+      command, { headers: { 'Idempotency-Key': key } }).pipe(timeout(20000)));
+  }
+  archive(organizationId: string, offerId: string, version: number, archived: boolean) {
+    return firstValueFrom(this.http.post<DirectStorefront>(this.privatePath(organizationId) + '/offers/'
+      + encodeURIComponent(offerId) + (archived ? '/archive' : '/restore'), { version }).pipe(timeout(15000)));
   }
   stock(organizationId: string, offerId: string, stockVersion: number, available: number | null) {
     return firstValueFrom(this.http.put<DirectStorefront>(

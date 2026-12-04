@@ -12,6 +12,8 @@ export class CatalogStore {
   readonly error = signal('');
   readonly page = signal(0);
   readonly totalPages = signal(0);
+  readonly totalElements = signal(0);
+  readonly counts = signal({ all: 0, active: 0, archived: 0 });
   private request = 0;
   clear() {
     this.request++;
@@ -20,8 +22,10 @@ export class CatalogStore {
     this.error.set('');
     this.page.set(0);
     this.totalPages.set(0);
+    this.totalElements.set(0);
+    this.counts.set({ all: 0, active: 0, archived: 0 });
   }
-  async load(organizationId: string, page = 0) {
+  async load(organizationId: string, page = 0, query = '', status?: string, sort = 'RECENT') {
     const request = ++this.request;
     const generation = this.auth.generation();
     const current = () => request === this.request && generation === this.auth.generation();
@@ -29,21 +33,17 @@ export class CatalogStore {
     this.error.set('');
     this.products.set([]);
     try {
-      const result = await this.api.products(organizationId, page);
-      const details: ProductView[] = [];
-      const items = result.items ?? [];
-      for (let i = 0; i < items.length; i += 6) {
-        if (!current()) return;
-        details.push(
-          ...(await Promise.all(
-            items.slice(i, i + 6).map((item) => this.api.product(organizationId, item.id!)),
-          )),
-        );
-      }
+      const result = await this.api.searchProducts(organizationId, page, query, status, sort);
       if (!current()) return;
-      this.products.set(details);
+      if (page > 0 && page >= (result.totalPages ?? 0)) {
+        await this.load(organizationId, Math.max(0, (result.totalPages ?? 1) - 1), query, status, sort);
+        return;
+      }
+      this.products.set(result.items ?? []);
       this.page.set(result.page ?? page);
       this.totalPages.set(result.totalPages ?? 0);
+      this.totalElements.set(result.totalElements ?? 0);
+      this.counts.set({ all: result.allCount ?? 0, active: result.activeCount ?? 0, archived: result.archivedCount ?? 0 });
     } catch (e) {
       if (current()) this.error.set(apiMessage(e));
     } finally {

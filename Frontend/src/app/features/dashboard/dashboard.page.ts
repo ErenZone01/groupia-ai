@@ -2,7 +2,6 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
-import { Badge } from '../../shared/ui/badge';
 import { Skeleton } from '../../shared/feedback/skeleton';
 import { RecentOrders } from './recent-orders';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
@@ -13,7 +12,7 @@ import { statusLabel } from '../../shared/utils/display';
 @Component({
   selector: 'g-dashboard-page',
   providers: [HomeStore, BusinessAnalyticsStore],
-  imports: [RouterLink, Button, Icon, Badge, Skeleton, RecentOrders],
+  imports: [RouterLink, Button, Icon, Skeleton, RecentOrders],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard-home.scss',
 })
@@ -35,11 +34,15 @@ export class DashboardPage {
     return months.map((month) => ({
       month: month.month ?? '',
       label: monthLabel(month.month, true),
-      height: Math.max(3, Math.round(((month.goodsSales ?? 0) / maximum) * 100)),
+      height: Math.round(((month.goodsSales ?? 0) / maximum) * 100),
     }));
   });
   constructor() {
     this.analytics.period.set(3);
+  }
+  setPeriod(value: string) {
+    const period = Number(value);
+    if (period === 3 || period === 6 || period === 12) this.analytics.period.set(period);
   }
   closing(value?: string) {
     if (!value || !Number.isFinite(Date.parse(value))) return '';

@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ProductView, ProductMediaSummary } from '../../api/generated/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { Icon } from '../../shared/ui/icon';
@@ -45,8 +45,7 @@ export class CatalogPage {
   readonly search = signal('');
   readonly filter = signal<CatalogFilter>('all');
   readonly sort = signal<CatalogSort>('recent');
-  readonly showAll = signal(false);
-  readonly helpVisible = signal(true);
+  readonly helpVisible = signal(false);
   readonly expandedVariants = signal<ReadonlySet<string>>(new Set<string>());
   private readonly createDialog = viewChild<ElementRef<HTMLDialogElement>>('createDialog');
   private readonly imageDialog = viewChild<ElementRef<HTMLDialogElement>>('imageDialog');
@@ -58,47 +57,16 @@ export class CatalogPage {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private mediaRequest = 0;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly statusLabel = statusLabel;
   readonly variantLabel = variantLabel;
 
-  // Counts, search, filters and sorting concern only the loaded backend page.
-  // Don't imply a global catalog filter without a server-side endpoint.
-  readonly counts = computed(() => {
-    const items = this.store.products();
-    return {
-      all: items.length,
-      active: items.filter((item) => item.status === 'ACTIVE').length,
-      archived: items.filter((item) => item.status === 'ARCHIVED').length,
-    };
-  });
-  readonly matchingProducts = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase('fr');
-    const selection = this.filter();
-    const sort = this.sort();
-    const products = this.store.products().filter((item) => {
-      if (selection === 'active' && item.status !== 'ACTIVE') return false;
-      if (selection === 'archived' && item.status !== 'ARCHIVED') return false;
-      return !query ||
-        (item.name ?? '').toLocaleLowerCase('fr').includes(query) ||
-        (item.description ?? '').toLocaleLowerCase('fr').includes(query) ||
-        (item.variants ?? []).some((variant) => [
-          variant.sku ?? '',
-          ...Object.values(variant.attributes ?? {}),
-        ].some((value) => value.toLocaleLowerCase('fr').includes(query)));
-    });
-    return [...products].sort((a, b) => {
-      if (sort === 'name') return (a.name ?? '').localeCompare(b.name ?? '', 'fr');
-      if (sort === 'variants') return (b.variants?.length ?? 0) - (a.variants?.length ?? 0);
-      const time = (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
-      return sort === 'oldest' ? time : -time;
-    });
-  });
-  readonly visibleProducts = computed(() =>
-    this.showAll() ? this.matchingProducts() : this.matchingProducts().slice(0, 6),
-  );
+  readonly counts = this.store.counts;
+  readonly visibleProducts = this.store.products;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
     effect(() => {
       const id = this.context.selectedId();
       this.auth.generation();
@@ -114,7 +82,8 @@ export class CatalogPage {
         this.search.set('');
         this.filter.set('all');
         this.sort.set('recent');
-        this.showAll.set(false);
+        clearTimeout(this.searchTimer);
+        this.store.clear();
         this.expandedVariants.set(new Set());
         if (id) void this.store.load(id);
         else this.store.clear();
@@ -130,19 +99,27 @@ export class CatalogPage {
 
   setFilter(next: CatalogFilter) {
     this.filter.set(next);
-    this.showAll.set(false);
+    this.load();
   }
   changeSort(next: string) {
     if (['recent', 'oldest', 'name', 'variants'].includes(next)) {
       this.sort.set(next as CatalogSort);
-      this.showAll.set(false);
+      this.load();
     }
   }
   resetFilters() {
     this.search.set('');
     this.filter.set('all');
     this.sort.set('recent');
-    this.showAll.set(false);
+    this.load();
+  }
+  changeSearch(value: string) {
+    this.search.set(value);
+    clearTimeout(this.searchTimer);
+    // Invalidate in-flight results immediately, before the debounced request.
+    this.store.clear();
+    this.store.loading.set(true);
+    this.searchTimer = setTimeout(() => this.load(), 250);
   }
   toggleVariants(id: string) {
     this.expandedVariants.update((ids) => {
@@ -154,11 +131,12 @@ export class CatalogPage {
   }
 
   load(page = 0) {
+    clearTimeout(this.searchTimer);
     const id = this.context.selectedId();
     if (id) {
-      this.showAll.set(false);
       this.expandedVariants.set(new Set());
-      void this.store.load(id, page);
+      void this.store.load(id, page, this.search().trim(),
+        this.filter() === 'all' ? undefined : this.filter().toUpperCase(), this.sort().toUpperCase());
     }
   }
   openCreate() {
@@ -289,7 +267,8 @@ export class CatalogPage {
 
   variantAdded(product: ProductView) {
     this.store.products.update(items => items.map(item => item.id === product.id ? product : item));
-    this.toast.show('Nouvelle variante enregistrée.');
+    this.toast.show('Variantes actualisées.');
+    this.load(this.store.page());
   }
   openRestore(product: ProductView) {
     if (!product.id || product.status !== 'ARCHIVED') return;
@@ -336,10 +315,11 @@ export class CatalogPage {
     const item = this.restoringProduct();
     const org = this.context.selectedId();
     if (!item?.id || !org || this.restoreBusy()) return;
+    const generation = this.auth.generation();
     this.restoreBusy.set(true);
     try {
       const fresh = await this.api.product(org, item.id);
-      if (org !== this.context.selectedId()) return;
+      if (org !== this.context.selectedId() || generation !== this.auth.generation()) return;
       if (fresh.status !== 'ARCHIVED') {
         this.restoreBusy.set(false);
         this.closeRestore();
@@ -350,7 +330,7 @@ export class CatalogPage {
       this.restoringProduct.set(fresh);
       this.restoreError.set('');
     } catch (error) {
-      if (org === this.context.selectedId()) this.restoreError.set(apiMessage(error));
+      if (org === this.context.selectedId() && generation === this.auth.generation()) this.restoreError.set(apiMessage(error));
     } finally {
       this.restoreBusy.set(false);
     }

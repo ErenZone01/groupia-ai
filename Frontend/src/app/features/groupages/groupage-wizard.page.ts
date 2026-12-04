@@ -1,10 +1,13 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { BoutiqueContextService } from '../../core/boutique/boutique-context.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { apiMessage } from '../../core/http/api-error';
 import { ShippingInput } from '../../api/generated/models';
 import { GroupageStore, GroupageLine } from './groupage.store';
+import { GroupageCreationRecovery, GroupageRecoveryError, readGroupageRecovery } from './groupage-creation-recovery';
 import { defaultShipping, validShipping } from './shipping-fields';
 import { ProductPicker } from './product-picker';
 import { GroupageWizardStepper } from './groupage-wizard-stepper';
@@ -33,6 +36,11 @@ export class GroupageWizardPage {
   readonly store = inject(GroupageStore);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
+  private readonly browser = inject(DOCUMENT).defaultView;
+  readonly recovery = signal<GroupageCreationRecovery | null>(null);
+  readonly recoveryBlocked = signal(false);
+  private epoch = 0;
 
   readonly step = signal(1);
   readonly visited = signal(1);
@@ -55,6 +63,41 @@ export class GroupageWizardPage {
   readonly transportOptions = transportOptions;
   readonly pricingOptions = pricingOptions;
   readonly collectionOptions = collectionOptions;
+  constructor() {
+    effect(() => {
+      this.context.selectedId(); this.auth.generation();
+      untracked(() => {
+        ++this.epoch; this.store.reset(); this.step.set(1); this.visited.set(1);
+        this.title = ''; this.description = ''; this.closesAt = '';
+        this.shipping.set(defaultShipping()); this.lines.set([]); this.error.set(''); this.saving.set(false);
+        this.recovery.set(null); this.recoveryBlocked.set(false);
+        this.restoreRecovery();
+      });
+    });
+    inject(DestroyRef).onDestroy(() => { ++this.epoch; });
+  }
+
+  private recoveryKey() {
+    const scope = this.auth.commandScope(), organization = this.context.selectedId();
+    return scope && organization ? `groupia.groupage-create:${scope}:${organization}` : null;
+  }
+  private restoreRecovery() {
+    const key = this.recoveryKey();
+    if (!key) return;
+    try {
+      const raw = this.browser?.sessionStorage.getItem(key);
+      if (!raw) return;
+      const command = readGroupageRecovery(raw);
+      this.recovery.set(command);
+      this.title = command.body.title ?? ''; this.description = command.body.description ?? '';
+      // The frozen command retains the exact instant; avoid a local datetime conversion on replay.
+      this.shipping.set(command.body.shippingTerms ?? defaultShipping());
+      this.lines.set(command.lines); this.step.set(4); this.visited.set(4);
+    } catch {
+      this.recoveryBlocked.set(true);
+      this.error.set('La reprise enregistrée est indisponible. Consultez vos groupages avant toute nouvelle création.');
+    }
+  }
 
   previewTitle() {
     return this.title.trim() || 'Votre futur groupage';
@@ -77,6 +120,7 @@ export class GroupageWizardPage {
   }
 
   date() {
+    if (this.recovery()) return this.recovery()!.body.closesAt;
     if (!this.closesAt) return undefined;
     const parsed = new Date(this.closesAt);
     return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : undefined;
@@ -137,7 +181,7 @@ export class GroupageWizardPage {
   }
 
   navigateTo(target: number) {
-    if (this.saving() || target < 1 || target > 4 || target > this.visited()) return;
+    if (this.saving() || this.recovery() || this.recoveryBlocked() || target < 1 || target > 4 || target > this.visited()) return;
     const invalid = target > this.step() ? this.validateBefore(target) : null;
     if (invalid) {
       this.step.set(invalid.step);
@@ -149,7 +193,7 @@ export class GroupageWizardPage {
   }
 
   next() {
-    if (this.saving()) return;
+    if (this.saving() || this.recovery() || this.recoveryBlocked()) return;
     const target = Math.min(4, this.step() + 1);
     const invalid = this.validateBefore(target);
     if (invalid) {
@@ -164,9 +208,12 @@ export class GroupageWizardPage {
 
   async save(publish: boolean) {
     const organizationId = this.context.selectedId();
-    if (!organizationId || this.saving()) return;
+    if (!organizationId || this.saving() || this.recoveryBlocked()) return;
+    const epoch = this.epoch, generation = this.auth.generation();
+    const active = () => epoch === this.epoch && generation === this.auth.generation()
+      && organizationId === this.context.selectedId();
 
-    const invalid = this.validateBefore(4);
+    const invalid = this.recovery() ? null : this.validateBefore(4);
     if (invalid) {
       this.step.set(invalid.step);
       this.error.set(invalid.message);
@@ -181,32 +228,60 @@ export class GroupageWizardPage {
     this.saving.set(true);
     this.error.set('');
     try {
-      if (!this.store.current()) {
-        await this.store.create(organizationId, {
+      let command = this.recovery();
+      const storageKey = this.recoveryKey();
+      if (!storageKey || !this.browser) throw new GroupageRecoveryError('La reprise sécurisée de cette création est indisponible.');
+      if (!command) {
+        command = { key: crypto.randomUUID(), body: {
           title: this.title.trim(),
           description: this.description.trim() || undefined,
           closesAt: this.date(),
           shippingTerms: this.shipping(),
-        });
+        }, lines: structuredClone(this.lines()), publish };
+        // Write before sending, so a reload after a lost response retains the same key AND body.
+        const raw = JSON.stringify(command);
+        readGroupageRecovery(raw);
+        try { this.browser.sessionStorage.setItem(storageKey, raw); }
+        catch { throw new GroupageRecoveryError('Le navigateur ne peut pas conserver la reprise. Aucun groupage n’a été envoyé. Autorisez le stockage de session puis réessayez.'); }
+        this.recovery.set(command);
       }
-      for (const line of this.lines()) {
+      // Replay returns the current campaign, including any offers/opening already committed.
+      await this.store.create(organizationId, command.body, command.key);
+      if (!active()) return;
+      if (this.store.current()?.status === 'DRAFT') {
+      for (const line of command.lines) {
         if (!this.store.current()?.offers?.some((o) => o.productVariantId === line.productVariantId)) {
           await this.store.add(organizationId, line);
+          if (!active()) return;
         }
       }
-      if (publish) await this.store.open(organizationId);
+      if (command.publish) {
+        const offers = this.store.current()?.offers ?? [];
+        if (offers.length !== command.lines.length || command.lines.some(line => !offers.some(offer =>
+          offer.productVariantId === line.productVariantId && offer.unitPrice === line.unitPrice && offer.active))) {
+          throw new GroupageRecoveryError('Le brouillon a été modifié. Ouvrez-le pour vérifier les offres avant publication.');
+        }
+        await this.store.open(organizationId);
+      }
+      }
+      if (!active()) return;
       const result = this.store.current()!;
+      // If local cleanup fails, retaining the receipt is safe: replay cannot create a second campaign.
+      try { this.browser.sessionStorage.removeItem(storageKey); } catch { /* Keep the recoverable receipt. */ }
+      this.recovery.set(null);
       this.toast.show(
-        result.status === 'OPEN' ? 'Votre groupage est en ligne 🎉' : 'Brouillon enregistré.',
+        result.status === 'OPEN' ? 'Votre groupage est en ligne 🎉' : result.status === 'DRAFT' ? 'Brouillon enregistré.' : 'Groupage retrouvé dans son état actuel.',
       );
       await this.router.navigate(['/app/groupages', result.id], {
         queryParams: result.status === 'OPEN' ? { published: '1' } : {},
       });
     } catch (e) {
-      this.error.set(apiMessage(e));
-      this.toast.show(apiMessage(e), 'error');
+      if (!active()) return;
+      const message = e instanceof GroupageRecoveryError ? e.message : apiMessage(e);
+      this.error.set(message);
+      this.toast.show(message, 'error');
     } finally {
-      this.saving.set(false);
+      if (active()) this.saving.set(false);
     }
   }
 }

@@ -1,0 +1,65 @@
+<header class="page-heading"><div><h1>{{ title() }}</h1><p>Supervision de toutes les boutiques Groupia.</p></div>
+  <button gButton variant="secondary" [disabled]="loading()" (click)="load(rows()?.page ?? 0)">Actualiser</button></header>
+<form class="filters" (ngSubmit)="load()">
+  @if(mode()==='overview') {
+    <label>Du<input type="date" name="from" [(ngModel)]="from" /></label>
+    <label>Au (exclu)<input type="date" name="to" [(ngModel)]="to" /></label>
+  } @else {
+    <label class="search">Rechercher une boutique<input type="search" name="query" maxlength="160" [(ngModel)]="query" placeholder="Nom ou identifiant" /></label>
+    <label>Statut<select name="status" [(ngModel)]="status"><option value="">Tous les statuts</option>
+      <option value="ACTIVE">Actif</option>
+      @if(mode()==='organizations') { <option value="ARCHIVED">Archivée</option> }
+      @else { <option value="TRIALING">Essai en cours</option><option value="PAST_DUE">Échu</option>
+        <option value="SUSPENDED">Suspendu</option><option value="NOT_PROVISIONED">Non provisionné</option> }
+    </select></label>
+    @if(mode()==='subscriptions') { <label>Échéance au plus tard<input type="date" name="dueBefore" [(ngModel)]="dueBefore" /></label> }
+  }
+  <button gButton [disabled]="loading()">Appliquer</button>
+</form>
+@if(loading()) { <p role="status" class="panel">Chargement des données…</p> }
+@if(error()) { <div class="panel" role="alert"><p>{{ error() }}</p><button gButton variant="secondary" (click)="load()">Réessayer</button></div> }
+@if(overview(); as data) {
+  <p class="scope">Du {{ data.from | date:'dd/MM/yyyy' }} au {{ data.toExclusive | date:'dd/MM/yyyy' }} exclu · Dakar.
+    Données au {{ data.asOf | date:'dd/MM/yyyy HH:mm:ss':'+0000' }}.</p>
+  <section class="metrics" aria-label="Indicateurs plateforme">
+    <article><span>Boutiques</span><strong>{{ data.organizations | number }}</strong><small>{{ data.newOrganizations | number }} nouvelles sur la période</small></article>
+    <article><span>Abonnements payés actifs</span><strong>{{ data.paidActive | number }}</strong><small>{{ data.trialing | number }} essais en cours</small></article>
+    <article><span>Recettes SaaS vérifiées</span><strong>{{ data.verifiedGrossRevenueXof | number }} <small>FCFA</small></strong><small>{{ data.verifiedPayments | number }} paiements sur la période</small></article>
+    <article><span>Échéances dépassées</span><strong>{{ data.expired | number }}</strong><small>{{ data.suspended | number }} abonnements suspendus</small></article>
+  </section>
+  <div class="overview-grid"><section class="panel"><h2>Recettes d’abonnement par mois</h2><p>Montants bruts vérifiés, hors fonds des boutiques et frais fournisseur.</p>
+    <div class="table-scroll"><table><thead><tr><th>Mois</th><th>Paiements vérifiés</th><th>Recettes brutes</th></tr></thead><tbody>
+      @for(month of analytics()?.months ?? [];track month.month) { <tr><td>{{ month.month }}</td><td>{{ month.verifiedPayments | number }}</td><td>{{ month.verifiedGrossRevenueXof | number }} FCFA</td></tr> }
+    </tbody></table></div></section>
+    <section class="panel"><h2>Abonnements et conversion</h2><dl>
+      <dt>Recettes brutes cumulées à la date de lecture</dt><dd>{{ data.cumulativeGrossRevenueXof | number }} FCFA</dd>
+      <dt>Essais commencés sur la période et terminés à la date de lecture</dt><dd>{{ data.maturedTrialCohort | number }}</dd>
+      <dt>Dont boutiques ayant payé un abonnement vérifié</dt><dd>{{ data.convertedTrialCohort | number }}</dd>
+      <dt>Boutiques sans abonnement provisionné</dt><dd>{{ data.notProvisioned | number }}</dd>
+    </dl><p>MRR indisponible : les achats mensuels prépayés ne constituent pas un contrat récurrent.</p>
+    <p>Revenu net indisponible : les restitutions SaaS ne disposent pas encore d’un agrégat autoritatif.</p></section></div>
+}
+@if(rows(); as data) {
+  <section class="panel"><div class="section-heading"><h2>{{ data.total | number }} boutiques</h2><p class="scope">Lecture du {{ data.asOf | date:'dd/MM/yyyy HH:mm:ss':'+0000' }}</p></div>
+    <div class="table-scroll"><table><thead><tr><th>Boutique</th><th>Statut</th><th>Abonnement</th><th>Échéance</th><th>Périodes futures</th><th><span class="sr-only">Détails</span></th></tr></thead><tbody>
+      @for(row of data.items ?? [];track row.id) { <tr><td><strong>{{ row.name }}</strong><small>{{ row.id }}</small></td><td>{{ label(row.status) }}</td>
+        <td><g-badge [tone]="row.subscriptionStatus==='ACTIVE' ? 'positive' : row.subscriptionStatus==='PAST_DUE' ? 'warning' : 'neutral'">{{ label(row.subscriptionStatus) }}</g-badge></td>
+        <td>{{ (row.currentPeriodEnd || row.trialEndsAt) ? ((row.currentPeriodEnd || row.trialEndsAt) | date:'dd/MM/yyyy':'+0000') : 'Indisponible' }}</td>
+        <td>{{ row.futurePaidPeriods | number }}</td><td><button gButton variant="ghost" (click)="inspect(row.id)">Consulter<span class="sr-only"> {{ row.name }}</span></button></td></tr>
+      } @empty { <tr><td colspan="6">Aucune boutique ne correspond à ces filtres.</td></tr> }
+    </tbody></table></div>
+    <nav class="pagination" aria-label="Pagination des boutiques"><button gButton variant="secondary" [disabled]="!data.page" (click)="load((data.page ?? 0)-1)">Précédent</button>
+      <span>Page {{ (data.page ?? 0)+1 }}</span><button gButton variant="secondary" [disabled]="((data.page ?? 0)+1)*(data.size ?? 20)>=(data.total ?? 0)" (click)="load((data.page ?? 0)+1)">Suivant</button></nav>
+  </section>
+}
+@if(inspecting()) { <p role="status">Chargement de la boutique…</p> }
+@if(detailError()) { <p role="alert">{{ detailError() }}</p> }
+@if(detail();as data) {
+  <section class="panel detail" aria-label="Détail de la boutique"><div class="section-heading"><h2>{{ data.organization?.name }}</h2><button gButton variant="ghost" (click)="detail.set(null)">Fermer</button></div>
+    <p>{{ label(data.organization?.subscriptionStatus) }} · {{ data.verifiedGrossRevenueXof | number }} FCFA de recettes SaaS brutes vérifiées.</p>
+    <p>{{ data.organization?.futurePaidPeriods | number }} périodes futures payées. Une période future n’active pas les droits avant son début.</p>
+    <h3>Dernières périodes payées</h3><p>20 périodes au maximum sur {{ data.totalPeriods | number }}.</p>
+    <ul>@for(period of data.recentPeriods ?? [];track period.id) { <li>{{ period.start | date:'dd/MM/yyyy':'+0000' }} → {{ period.end | date:'dd/MM/yyyy':'+0000' }} · {{ period.amount | number }} {{ period.currency }}</li> }
+      @empty { <li>Aucune période payée enregistrée.</li> }</ul>
+  </section>
+}

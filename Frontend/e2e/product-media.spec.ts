@@ -298,7 +298,7 @@ test('annuler le sélecteur natif de fichiers conserve le dialogue, la photo et 
   await modal.getByRole('button', { name: 'Fermer', exact: true }).focus();
   await page.keyboard.press('Escape');
   await expect(modal).not.toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Vos produits' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Catalogue', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Voir les images' }).click();
   await expect(modal.locator('.photo-stage .hero-photo')).toBeVisible();
 });

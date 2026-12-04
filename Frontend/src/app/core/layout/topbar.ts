@@ -41,6 +41,9 @@ import { MobileMenuService } from './mobile-menu.service';
           <g-icon name="plus" /><span class="create-label">Créer</span>
         </summary>
         <nav class="create-options" aria-label="Actions de création">
+          <a routerLink="/app/vente-directe" (click)="closeCreation()">
+            <g-icon name="store" /><span>Créer une offre directe</span>
+          </a>
           <a routerLink="/app/groupages/nouveau" (click)="closeCreation()">
             <g-icon name="group" /><span>Créer un groupage</span>
           </a>
@@ -71,7 +74,7 @@ import { MobileMenuService } from './mobile-menu.service';
         <g-avatar [name]="context.selected()?.name || 'Ma boutique'" />
         <span>
           <strong>{{ context.selected()?.name || 'Ma boutique' }}</strong>
-          <small>Gérante</small>
+          <small>Mon espace</small>
         </span>
       </a>
       <button gButton variant="ghost" class="logout" (click)="auth.logout()">Se déconnecter</button>

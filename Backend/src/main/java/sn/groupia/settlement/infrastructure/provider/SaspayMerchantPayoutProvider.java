@@ -217,6 +217,16 @@ public class SaspayMerchantPayoutProvider implements MerchantPayoutProvider {
     }
 
     @Override
+    public java.util.List<String> supportedMethods() {
+        var methods = new java.util.ArrayList<String>();
+        if (payin.waveNetwork() != null && !payin.waveNetwork().isBlank()) methods.add("WAVE");
+        if (payin.orangeNetwork() != null
+                && !payin.orangeNetwork().isBlank()
+                && (generalPayoutsEnabled || !livePilotReleased)) methods.add("ORANGE_MONEY");
+        return java.util.List.copyOf(methods);
+    }
+
+    @Override
     public boolean administrativeApprovalEligible() {
         return livePilotOrganizationId != null
                 && livePilotDirectOrderId != null

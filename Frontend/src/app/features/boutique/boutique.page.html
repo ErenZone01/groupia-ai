@@ -1,0 +1,33 @@
+<div class="page-heading"><div><p class="eyebrow">Votre espace</p><h1>Ma boutique</h1></div><a gButton variant="secondary" routerLink="/app/parametres"><g-icon name="settings" /> Paramètres</a></div>
+<div class="account-layout">
+  <section class="account-card" aria-labelledby="shop-heading">
+    <div class="section-title"><span class="account-mark"><g-icon name="store" /></span><div><h2 id="shop-heading">{{ context.selected()?.name }}</h2><p class="muted">{{ statusLabel(context.selected()?.status) }}</p></div></div>
+    <dl><div><dt>Devise</dt><dd>{{ context.selected()?.defaultCurrency || 'Non renseignée' }}</dd></div><div><dt>Fuseau horaire</dt><dd>{{ context.selected()?.timezone || 'Non renseigné' }}</dd></div></dl>
+    @if (context.boutiques().length > 1) {
+      <label class="form-stack" for="shop-select">Changer de boutique<select gSelect id="shop-select" [value]="context.selectedId()" (change)="select($any($event.target).value)">
+        @for (shop of context.boutiques(); track shop.id) { <option [value]="shop.id">{{ shop.name }}</option> }
+      </select></label>
+    }
+    <a class="account-row" routerLink="/app/boutique/livraison"><g-icon name="truck" /><span><strong>Livraison et tarifs</strong><small>Configurer les zones et frais de vente directe</small></span><g-icon name="chevron" /></a>
+    <a class="account-row" routerLink="/app/versements"><g-icon name="card" /><span><strong>Mes finances</strong><small>Soldes, encaissements et destination de retrait</small></span><g-icon name="chevron" /></a>
+    <a class="account-row" routerLink="/app/abonnement"><g-icon name="clock" /><span><strong>Mon abonnement</strong><small>Accès, échéances et factures</small></span><g-icon name="chevron" /></a>
+  </section>
+  <section class="account-card" aria-labelledby="storefront-heading" [attr.aria-busy]="loading()">
+    <h2 id="storefront-heading">Votre vitrine publique</h2>
+    @if (loading()) { <p role="status">Chargement de la vitrine…</p> }
+    @if (failed()) { <p role="alert">La vitrine n’est pas disponible. Vos informations de boutique restent accessibles.</p><button gButton variant="secondary" (click)="reload()">Réessayer</button> }
+    @if (!loading() && !failed()) {
+      @if (publicLink()) {
+        <h3>{{ store()?.displayName }}</h3><p class="muted">{{ published() }} option(s) publiée(s) et disponible(s) à la vente.</p>
+        <label for="shop-public-link">Lien public</label><input class="g-input" id="shop-public-link" [value]="publicLink()" readonly />
+        <div class="actions"><button gButton variant="secondary" (click)="copy()"><g-icon name="link" /> Copier le lien</button>
+          @if (published()) { <a gButton variant="secondary" [href]="publicLink()" target="_blank" rel="noopener noreferrer">Voir la vitrine <g-icon name="arrow" /></a> }
+        </div>
+        @if (!published()) { <p class="muted">Publiez une première offre active pour ouvrir votre vitrine aux clientes.</p> }
+      } @else { <p>Créez votre vitrine, ajoutez vos offres et partagez votre lien avec vos clientes.</p> }
+    }
+    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    <a gButton routerLink="/app/vente-directe">Gérer la vente directe</a>
+    <a routerLink="/app/products">Voir les produits du catalogue</a>
+  </section>
+</div>

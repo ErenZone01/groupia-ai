@@ -47,7 +47,7 @@
     </div>
     <div class="catalog-heading">
       <div><h2>Articles disponibles</h2>
-        <p>{{ visible().length }} article(s) dans cette sélection</p></div>
+        <p>{{ products().length }} article(s) dans cette sélection</p></div>
       <label class="search">
         <g-icon name="search" />
         <input type="search" aria-label="Rechercher un article" placeholder="Rechercher…"
@@ -55,7 +55,8 @@
       </label>
     </div>
     <div class="products">
-      @for (offer of visible(); track offer.id) {
+      @for (product of products(); track product.id) {
+        @let offer = product.offers[0];
         <article class="product">
           <div class="photo">
             @if (offer.imageUrl) {
@@ -63,9 +64,10 @@
             } @else { <g-icon name="box" /> }
           </div>
           <div class="description">
-            <h3>{{ offer.productName }}</h3>
-            <span class="attributes">{{ variantLabel(offer.attributes) }}</span>
+            <h3><a [routerLink]="['/v', shop.publicIdentifier, 'produits', product.id]">{{ offer.productName }}</a></h3>
+            <span class="attributes">{{ product.offers.length > 1 ? product.offers.length + ' options disponibles' : variantLabel(offer.attributes) }}</span>
             @if (offer.description) { <p>{{ offer.description }}</p> }
+            @if (product.offers.length === 1) {
             <strong class="price">{{ money(offer.priceXof, 'XOF') }}</strong>
             @if (offer.stockAvailable != null) {
               <span>{{ offer.stockAvailable === 0 ? 'Épuisé' : offer.stockAvailable + ' disponible(s)' }}</span>
@@ -73,6 +75,10 @@
             <button type="button" class="add-to-cart" (click)="addToCart(offer.id)" [disabled]="cart.count() >= 2000 || offer.stockAvailable === 0">
               Ajouter au panier
             </button>
+            } @else {
+              <strong class="price">À partir de {{ money(product.minimum, 'XOF') }}</strong>
+              <a class="add-to-cart" [routerLink]="['/v', shop.publicIdentifier, 'produits', product.id]">Choisir les options</a>
+            }
           </div>
         </article>
       } @empty {

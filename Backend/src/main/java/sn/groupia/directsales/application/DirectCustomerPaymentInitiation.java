@@ -36,6 +36,12 @@ public class DirectCustomerPaymentInitiation {
     private final PaymentOperations payments;
     private final boolean enabled;
     private final sn.groupia.payment.api.PaymentQuoteOperations quotes;
+    private sn.groupia.payment.api.PaymentContactPolicy contactPolicy = target -> false;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void contactPolicy(sn.groupia.payment.api.PaymentContactPolicy policy) {
+        this.contactPolicy = policy;
+    }
 
     DirectCustomerPaymentInitiation(
             JdbcTemplate jdbc,
@@ -117,9 +123,11 @@ public class DirectCustomerPaymentInitiation {
                     payerEmail == null || payerEmail.isBlank()
                             ? context.email()
                             : payerEmail.strip();
-            if (effectiveEmail == null
-                    || effectiveEmail.length() > 254
-                    || !effectiveEmail.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
+            if ((effectiveEmail == null || effectiveEmail.isBlank())
+                    ? !contactPolicy.permitsMissingCustomerEmail(
+                            sn.groupia.payment.api.PaymentTargetType.DIRECT_ORDER)
+                    : effectiveEmail.length() > 254
+                            || !effectiveEmail.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
                 throw new ApiException(
                         409,
                         "SASPAY_HOSTED_CONTACT_REQUIRED",

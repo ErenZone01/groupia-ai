@@ -93,6 +93,19 @@ export async function mockApi(
     loginFailure: options.loginFailure ?? false,
     conflict: options.conflict ?? false,
   };
+  const projectCampaign = (campaign: CampaignView): CampaignView => ({
+    ...campaign,
+    offers: campaign.offers?.map((offer) => {
+      const product = state.products.find((p) => p.variants?.some((v) => v.id === offer.productVariantId));
+      const variant = product?.variants?.find((v) => v.id === offer.productVariantId);
+      return { ...offer, productId: product?.id, sku: variant?.sku,
+        catalog: product && variant ? {
+          productVariantId: variant.id, productName: product.name, productDescription: product.description,
+          attributes: variant.attributes, usable: product.status === 'ACTIVE' && variant.active,
+        } : undefined, images: offer.images ?? [],
+      };
+    }),
+  });
   await page.route('**/api/**', async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
@@ -103,7 +116,7 @@ export async function mockApi(
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
     // The platform-role probe is unrelated to seller dashboard API assertions.
     // Never include it in existing feature request counts.
-    if (path === '/api/platform/saspay/incidents/access' && method === 'GET')
+    if ((path === '/api/platform/saspay/incidents/access' || path === '/api/platform/admin/access') && method === 'GET')
       return reply({ allowed: false });
     state.calls.push({ path, method, body });
     if (path.endsWith('/completion') && method === 'GET')
@@ -126,6 +139,7 @@ export async function mockApi(
         items: [],
         reservedCount: 0,
       });
+    if (path === '/api/public/checkout/payment-policy') return reply({ provider: 'SASPAY', available: false, customerEmailRequired: true });
     if (path === '/api/auth/refresh') {
       expect(req.headers()['authorization']).toBeUndefined();
       const cookies = await page.context().cookies();
@@ -197,6 +211,8 @@ export async function mockApi(
     expect(req.headers()['authorization']).toBe('Bearer e2e-only-token');
     if (path === '/api/auth/me' && method === 'GET')
       return reply({ firstName: 'Awa', lastName: 'Diop' });
+    if (path.endsWith('/direct-store') && method === 'GET')
+      return reply({ publicIdentifier: null, displayName: null, currency: 'XOF', offers: [] });
     if (path === '/api/organizations') {
       if (method === 'GET') return reply(state.shops);
       if (method === 'POST') {
@@ -254,6 +270,25 @@ export async function mockApi(
         totalElements: 0,
         totalPages: 0,
       });
+    if (/\/products\/search$/.test(path) && method === 'GET') {
+      const query = (url.searchParams.get('query') ?? '').toLowerCase();
+      const status = url.searchParams.get('status');
+      const sort = url.searchParams.get('sort') ?? 'RECENT';
+      const matching = state.products.filter(p => !query || [p.name, p.description,
+        ...(p.variants ?? []).flatMap(v => [v.sku, ...Object.values(v.attributes ?? {})])]
+        .some(value => String(value ?? '').toLowerCase().includes(query)));
+      const filtered = matching.filter(p => !status || p.status === status).sort((a, b) => {
+        if (sort === 'NAME') return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+        if (sort === 'VARIANTS') return (b.variants?.length ?? 0) - (a.variants?.length ?? 0) || a.id.localeCompare(b.id);
+        const time = (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+        return (sort === 'OLDEST' ? time : -time) || a.id.localeCompare(b.id);
+      });
+      const page = Number(url.searchParams.get('page') ?? 0), size = Number(url.searchParams.get('size') ?? 20);
+      return reply({ items: filtered.slice(page * size, (page + 1) * size), page, size,
+        totalElements: filtered.length, totalPages: Math.ceil(filtered.length / size),
+        allCount: matching.length, activeCount: matching.filter(p => p.status === 'ACTIVE').length,
+        archivedCount: matching.filter(p => p.status === 'ARCHIVED').length });
+    }
     if (/\/products$/.test(path)) {
       if (method === 'GET')
         return reply({
@@ -272,8 +307,9 @@ export async function mockApi(
         const created = {
           ...structuredClone(product),
           ...body,
+          id: crypto.randomUUID(),
           variants: body.variants?.length
-            ? body.variants.map((v: any) => ({ ...v, id: variantId, active: true }))
+            ? body.variants.map((v: any) => ({ ...v, id: crypto.randomUUID(), active: true }))
             : product.variants,
         };
         state.products.push(created);
@@ -283,13 +319,14 @@ export async function mockApi(
     if (/\/products\/[^/]+$/.test(path))
       return reply(state.products.find((p) => p.id === path.split('/').pop()) ?? product);
     if (/\/grouping-campaigns$/.test(path)) {
+      const filtered = state.groups.filter((campaign) => !url.searchParams.get('status') || campaign.status === url.searchParams.get('status'));
       if (method === 'GET')
         return reply({
-          items: state.groups,
+          items: filtered.map(projectCampaign),
           page: 0,
           size: 20,
           totalPages: 1,
-          totalElements: state.groups.length,
+          totalElements: filtered.length,
         });
       if (method === 'POST') {
         const created = {
@@ -305,7 +342,7 @@ export async function mockApi(
     }
     const current = state.groups.find((c) => c.id === groupId);
     if (current && path.includes('/grouping-campaigns/' + groupId)) {
-      if (method === 'GET') return reply(current);
+      if (method === 'GET') return reply(projectCampaign(current));
       if (state.conflict) {
         state.conflict = false;
         current.version = 91;
@@ -341,7 +378,7 @@ export async function mockApi(
       } else if (method === 'PUT') {
         Object.assign(current, body, { version: (current.version ?? 0) + 13 });
       } else throw new Error('Uncovered mock route ' + method + ' ' + path);
-      return reply(current);
+      return reply(projectCampaign(current));
     }
     throw new Error('Unexpected API ' + method + ' ' + path);
   });

@@ -70,7 +70,7 @@ header {
 .quick-create summary {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--accent-ink, #211507);
+  color: var(--on-primary);
 }
 .quick-create summary:hover { filter: brightness(0.98); }
 .menu-trigger { display: none; }

@@ -6,6 +6,7 @@ import { money, variantLabel } from '../../shared/utils/display';
 import { apiMessage } from '../../core/http/api-error';
 import { DirectSalesApi, DirectStorefront, DirectDeliveryPolicy } from './direct-sales.api';
 import { DirectCartStore } from './direct-cart.store';
+import { productGroups } from '../public-products/product-groups';
 
 @Component({
   selector: 'g-public-direct-page',
@@ -31,6 +32,9 @@ export class PublicDirectPage {
       (offer.productName + ' ' + Object.values(offer.attributes).join(' '))
         .toLocaleLowerCase('fr').includes(q));
   });
+  readonly products = computed(() => productGroups(this.store()?.offers ?? [], o => o.productId, o => o.id)
+    .filter(p => p.offers.some(o => this.visible().includes(o)))
+    .map(p => ({ ...p, minimum: Math.min(...p.offers.map(o => o.priceXof)) })));
   private counter = 0;
 
   constructor() {
@@ -45,9 +49,10 @@ export class PublicDirectPage {
 
   addToCart(offerId: string) {
     const id = this.store()?.publicIdentifier;
-    if (!id || this.store()?.offers.find(o => o.id === offerId)?.stockAvailable === 0) return;
-    this.cart.add(id, offerId);
-    this.notice.set('Article ajouté au panier.');
+    const offer = this.store()?.offers.find(o => o.id === offerId);
+    const selected = this.cart.items().find(i => i.offerId === offerId)?.quantity ?? 0;
+    if (!id || !offer?.published || !offer.usable || (offer.stockAvailable != null && selected >= offer.stockAvailable)) return;
+    this.notice.set(this.cart.add(id, offerId) ? 'Article ajouté au panier.' : 'La limite du panier est atteinte.');
   }
 
   async load(identifier: string) {

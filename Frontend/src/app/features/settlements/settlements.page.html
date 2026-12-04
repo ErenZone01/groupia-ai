@@ -1,264 +1,135 @@
 <div class="page-heading">
-  <div>
-    <p class="eyebrow">Votre boutique</p>
-    <h1>Mes versements</h1>
-  </div>
-  <button
-    gButton
-    variant="secondary"
-    [disabled]="store.busy() || store.loading()"
-    (click)="store.error.set(''); store.load()"
-  >
-    Actualiser les versements
-  </button>
+  <h1>Finances</h1>
+  <button gButton variant="secondary" [disabled]="store.busy() || store.loading()"
+    (click)="store.error.set(''); store.load()">Actualiser les versements</button>
 </div>
-<p><a routerLink="/app/encaissements-fournisseurs">Encaissements par fournisseur : ventes directes et groupages</a></p>
-@if (store.error()) {
-  <p class="notice" role="alert">{{ store.error() }}</p>
-}
-@if (store.loading()) {
-  <g-skeleton />
-}
-@if (store.balance(); as b) {
-  <div class="sections">
-    <g-card
-      ><h2>Solde boutique</h2>
-      <g-merchant-balance-summary [value]="b" />
-      <p>Les fonds sont disponibles après clôture du groupage ou finalisation vérifiée de la vente directe.</p>
-      <p>
-        Une restitution que vous avez effectuée hors Groupia n’est pas déduite une seconde fois de
-        votre solde.
-      </p>
-      @if (!b.providerAvailable) {
-        <p class="notice">
-          Les versements sont actuellement indisponibles. Les encaissements SasPay restent tracés,
-          mais les retraits nécessitent encore la validation des bénéficiaires et des frais.
-          Aucun transfert ne sera déclenché depuis cette page.
-        </p>
+@if (store.error()) { <p class="notice" role="alert">{{ store.error() }}</p> }
+@if (store.pendingVerification()) { <p class="notice" role="status">Une demande de retrait reste à vérifier. Les sources concernées sont bloquées jusqu’à la confirmation du serveur ; actualisez les versements pour reprendre le suivi.</p> }
+@if (store.loading()) { <g-skeleton /> }
+<g-tabs id="finance-tabs" [tabs]="tabs" [(active)]="tab" label="Finances">
+  @if (tab() === 'collections') {
+    <g-provider-collections-page [embedded]="true" />
+  } @else if (store.balance(); as b) {
+    @if (tab() === 'overview') {
+      <div class="finance-grid">
+        <g-card class="available-card">
+          <h2>Solde boutique</h2><p>Disponible au retrait</p>
+          <strong class="balance-number">{{ money(b.availableForPayout, b.currency) }}</strong>
+          @if (b.canManageSettlements && (b.availableForPayout ?? 0) > 0) {
+            <button gButton [disabled]="!b.providerAvailable || store.busy()" (click)="inspectSources()">Retirer mes fonds</button>
+          }
+        </g-card>
+        <g-card>
+          <dl class="finance-summary">
+            <div><dt>Pas encore disponible</dt><dd>{{ money(unavailable(), b.currency) }}</dd></div>
+            <div><dt>En cours de versement</dt><dd>{{ money(b.reservedForPayout, b.currency) }}</dd></div>
+            <div><dt>Déjà reversé (brut)</dt><dd>{{ money(b.merchantPayouts, b.currency) }}</dd></div>
+          </dl>
+          <details><summary>Détail du solde</summary>
+            <g-merchant-balance-summary [value]="b" />
+            <p>Les frais d’abonnement et les fonds marchands sont séparés. Une restitution hors Groupia n’est pas déduite une seconde fois.</p>
+          </details>
+          @if ((b.deficit ?? 0) > 0) { <p class="notice">Solde à compenser : {{ money(b.deficit) }}</p> }
+        </g-card>
+      </div>
+      @if (!b.providerAvailable) { <p class="notice">Les versements sont actuellement indisponibles. Les fonds et leurs réserves restent consultables.</p> }
+      @if (attention()) {
+        <button class="attention" (click)="historyState.set('PENDING'); tab.set('history')">{{ attention() }} retrait(s) à vérifier · Fonds concernés réservés, ne pas relancer</button>
       }
-    </g-card>
-    <g-card
-      ><h2>Destination des versements</h2>
-      @if (store.destination(); as d) {
-        <p>{{ method(d.method) }} · {{ d.holderName }} · {{ d.maskedPhone }}</p>
-      } @else {
-        <p>Aucune destination renseignée.</p>
-      }
-      @if (b.canManageDestination) {
-        @if (editing()) {
-          <g-payout-destination-editor [busy]="store.busy()" (save)="save($event)" />
-        } @else {
-          <button gButton variant="secondary" (click)="editing.set(true)" [disabled]="store.busy()">
-            Configurer la destination
-          </button>
+      <g-card class="finance-block">
+        <div class="block-heading"><h2>Origine des fonds</h2>
+          <button gButton variant="ghost" (click)="sourcesExpanded.set(!sourcesExpanded())" [attr.aria-expanded]="sourcesExpanded()">{{ sourcesExpanded() ? 'Réduire' : 'Voir les fonds' }}</button>
+        </div>
+        <p>Choisissez une commande directe ou un groupage. Chaque retrait est traité séparément.</p>
+        @if (sourcesExpanded()) {
+          <label for="fund-source">Type de vente</label>
+          <select id="fund-source" [ngModel]="sourceType()" (ngModelChange)="sourceType.set($event)"><option value="ALL">Toutes les sources</option><option value="DIRECT">Vente directe</option><option value="GROUPING">Groupages</option></select>
+          @if (sourceType() !== 'DIRECT') {
+            <h3>Fonds par groupage</h3>
+            @for (row of b.campaigns; track row.campaignId) {
+              <article class="source-row">
+                <a [routerLink]="['/app/groupages', row.campaignId]" [queryParams]="{tab:'finances'}">{{ row.title }}</a>
+                <p>Disponible : <strong>{{ money(row.availableForPayout, row.currency) }}</strong></p>
+                @if (row.status === 'OPEN' || row.status === 'DRAFT') { <p>Fonds disponibles après clôture des ventes.</p> }
+                <details><summary>Détail des fonds</summary><g-merchant-balance-summary [value]="row" /></details>
+                @if (b.canManageSettlements) {
+                  <button gButton [disabled]="store.busy() || store.loading() || !b.providerAvailable || !store.destination()?.id || store.blocked(row.campaignId!) || !(row.availableForPayout! > 0)"
+                    (click)="ask(row)">{{ store.deductedFees ? 'Retirer' : 'Recevoir' }} {{ money(row.availableForPayout) }}</button>
+                }
+              </article>
+            } @empty { <p>Aucun encaissement de groupage.</p> }
+          }
+          @if (sourceType() !== 'GROUPING') {
+            <h3>Fonds par vente directe</h3>
+            @for (row of store.directOrders(); track row.directOrderId) {
+              <article class="source-row">
+                <a [routerLink]="['/app/vente-directe/commandes', row.directOrderId]">{{ row.orderNumber }}</a>
+                <p>Disponible : <strong>{{ money(row.availableForPayout, row.currency) }}</strong></p>
+                <details><summary>Détail des fonds</summary><p>Encaissé : {{ money(row.grossMerchantCollections) }} · Déjà versé : {{ money(row.merchantPayouts) }} · Réservé : {{ money(row.reservedForPayout) }}</p><p>Le retrait exige la finalisation de la commande et un règlement vérifié.</p></details>
+                @if (row.deficit > 0) { <p class="notice">Écart de règlement à examiner : {{ money(row.deficit) }}</p> }
+                @if (b.canManageSettlements) {
+                  <button gButton [disabled]="store.busy() || store.loading() || !b.providerAvailable || !store.destination()?.id || store.blocked(row.directOrderId, true) || row.availableForPayout <= 0"
+                    (click)="askDirect(row)">{{ store.deductedFees ? 'Retirer' : 'Recevoir' }} {{ money(row.availableForPayout) }}</button>
+                }
+              </article>
+            } @empty { <p>Aucune vente directe avec encaissement confirmé.</p> }
+          }
         }
-      } @else {
-        <p>Seule la propriétaire peut modifier la destination.</p>
+      </g-card>
+    }
+    <g-card class="finance-block">
+      <div class="block-heading"><h2>{{ tab() === 'overview' ? 'Derniers retraits' : 'Historique des versements' }}</h2>
+        @if (tab() === 'overview') { <button gButton variant="ghost" (click)="historyState.set('ALL'); tab.set('history')">Tout voir</button> }
+      </div>
+      @if (tab() === 'history') {
+        <label for="payout-status">État du retrait</label>
+        <select id="payout-status" [ngModel]="historyState()" (ngModelChange)="historyState.set($event)"><option value="ALL">Tous les retraits</option><option value="PENDING">En cours ou à vérifier</option><option value="SUCCEEDED">Versés</option><option value="FAILED">Échec confirmé</option><option value="NON_EXECUTE">Non exécutés</option><option value="CANCELLED">Annulés</option></select>
       }
-    </g-card>
-    <g-card
-      ><h2>Fonds par groupage</h2>
-      @for (row of b.campaigns; track row.campaignId) {
+      @for (p of historyRows(); track p.id) {
         <article>
-          <h3>
-            <a [routerLink]="['/app/groupages', row.campaignId]">{{ row.title }}</a>
-          </h3>
-          <g-merchant-balance-summary [value]="row" />
-          @if (row.status === 'OPEN' || row.status === 'DRAFT') {
-            <p>Fonds disponibles après clôture des ventes.</p>
-          }
-          @if (b.canManageSettlements) {
-            <button
-              gButton
-              [disabled]="
-                store.busy() ||
-                store.loading() ||
-                !b.providerAvailable ||
-                !store.destination()?.id ||
-                !(row.availableForPayout! > 0)
-              "
-              (click)="ask(row)"
-            >
-              {{ store.deductedFees ? 'Retirer' : 'Recevoir' }} {{ money(row.availableForPayout) }}
-            </button>
-          }
+          <h3>{{ status(p.status) }} · {{ money(p.amount, p.currency) }} demandés</h3>
+          <p>{{ payoutSource(p) }} · {{ date(p.succeededAt || p.requestedAt) }}</p><p>{{ method(p.method) }} · {{ p.maskedPhone }}</p>
+          @if (p.feeChargeMode === 'DEDUCTED') { <p>Frais du retrait : {{ money(p.providerFee, p.currency) }} · Net attendu : <strong>{{ money(p.netAmount, p.currency) }}</strong></p> }
+          @if (p.status === 'PENDING' || p.status === 'CREATED') { <p>Versement en cours de traitement. Ne lancez pas un nouveau versement.</p> }
+          @if (p.reconciliationRequired || p.status === 'REVIEW_REQUIRED') { <p class="notice">Résultat à vérifier. Les fonds restent réservés.</p> }
+          @if (p.reconciliationReason === 'PAYOUT_REFERENCE_UNAVAILABLE') { <p>Une vérification par l’équipe Groupia est nécessaire. Aucun nouveau versement ne sera envoyé.</p> }
+          @if (p.status !== 'SUCCEEDED' && b.canManageSettlements && store.verificationAvailable()) { <button gButton variant="secondary" [disabled]="store.busy()" (click)="store.reconcile(p.id!)">Vérifier le versement</button> }
         </article>
-      } @empty {
-        <p>Aucun encaissement marchand pour le moment.</p>
-      }
+      } @empty { <p>{{ historyState() === 'ALL' ? 'Aucun versement demandé.' : 'Aucun retrait dans cet état.' }}</p> }
     </g-card>
-    <g-card>
-      <h2>Fonds par vente directe</h2>
-      <p>
-        Les ventes directes sont gérées par le même compte et la même destination que les
-        groupages. Le solde retirable exige une commande clôturée et un règlement vérifié.
-      </p>
-      @for (row of store.directOrders(); track row.directOrderId) {
-        <article>
-          <h3>{{ row.orderNumber }} · {{ row.provider }}</h3>
-          <p>Statut : {{ row.status }} · Montant encaissé : {{ money(row.grossMerchantCollections) }}</p>
-          <p>
-            Déjà versé : {{ money(row.merchantPayouts) }} ·
-            Réservé : {{ money(row.reservedForPayout) }}
-          </p>
-          <p><strong>Disponible : {{ money(row.availableForPayout) }}</strong></p>
-          @if (row.deficit > 0) {
-            <p class="notice">Écart de règlement à examiner : {{ money(row.deficit) }}</p>
-          }
-          @if (b.canManageSettlements) {
-            <button
-              gButton
-              [disabled]="
-                store.busy() ||
-                store.loading() ||
-                !b.providerAvailable ||
-                !store.destination()?.id ||
-                row.availableForPayout <= 0
-              "
-              (click)="askDirect(row)"
-            >
-              {{ store.deductedFees ? 'Retirer' : 'Recevoir' }} {{ money(row.availableForPayout) }}
-            </button>
-          }
-        </article>
-      } @empty {
-        <p>Aucune vente directe avec encaissement confirmé.</p>
-      }
-    </g-card>
-    <g-card
-      ><h2>Historique des versements</h2>
-      @for (p of store.history(); track p.id) {
-        <article>
-          <h3>{{ status(p.status) }} · {{ money(p.amount) }} demandés</h3>
-          @if (p.feeChargeMode === 'DEDUCTED') {
-            <p>Frais du retrait : {{ money(p.providerFee) }} ·
-              Net attendu sur le compte : <strong>{{ money(p.netAmount) }}</strong></p>
-          }
-          <p>{{ payoutSource(p) }}</p>
-          <p>
-            {{ method(p.method) }} · {{ p.maskedPhone }} ·
-            {{ date(p.succeededAt || p.requestedAt) }}
-          </p>
-          @if (p.status === 'PENDING') {
-            <p>Versement en cours de traitement. Ne lancez pas un nouveau versement.</p>
-          }
-          @if (p.reconciliationRequired) {
-            <p>Résultat à vérifier. Les fonds restent réservés.</p>
-          }
-          @if (p.reconciliationReason === 'PAYOUT_REFERENCE_UNAVAILABLE') {
-            <p>
-              Une vérification par l’équipe Groupia est nécessaire. Aucun nouveau versement ne sera
-              envoyé.
-            </p>
-          }
-          @if (p.status !== 'SUCCEEDED' && b.canManageSettlements && b.providerAvailable) {
-            <button
-              gButton
-              variant="secondary"
-              [disabled]="store.busy()"
-              (click)="store.reconcile(p.id!)"
-            >
-              Vérifier le versement
-            </button>
-          }
-        </article>
-      } @empty {
-        <p>Aucun versement demandé.</p>
-      }
-    </g-card>
-  </div>
-}
+    @if (tab() === 'overview') {
+      <g-card class="finance-block"><h2>Destination des versements</h2>
+        @if (store.destination(); as d) { <p>{{ method(d.method) }} · {{ d.holderName }} · {{ d.maskedPhone }}</p> } @else { <p>Aucune destination renseignée.</p> }
+        @if (b.canManageDestination) {
+          @if (editing()) { <g-payout-destination-editor [methods]="store.payoutMethods()" [busy]="store.busy()" (save)="save($event)" /> }
+          @else { <button gButton variant="secondary" (click)="editing.set(true)" [disabled]="store.busy()">Configurer la destination</button> }
+        } @else { <p>Seule la propriétaire peut modifier la destination.</p> }
+      </g-card>
+    }
+  }
+</g-tabs>
 <dialog #modal aria-label="Confirmer le versement" (cancel)="cancel($event)">
-  @if (selected(); as row) {
-    <h2>{{ store.deductedFees ? 'Retrait du groupage' : 'Recevoir ' + money(row.availableForPayout) }}</h2>
-    <p>{{ row.title }}</p>
-    <p>
-      {{ method(store.destination()?.method) }} · {{ store.destination()?.holderName }} ·
-      {{ store.destination()?.maskedPhone }}
-    </p>
-    <p>
-      Groupia revérifie le solde et les frais avant de déclencher le versement. Si le tarif change, la demande est suspendue.
-    </p>
+  @if (selected() || selectedDirect()) {
+    <h2>{{ selectedDirect() ? 'Retrait de la vente directe' : 'Retrait du groupage' }}</h2>
+    <p>{{ selected()?.title || selectedDirect()?.orderNumber }}</p>
+    <p>{{ method(store.destination()?.method) }} · {{ store.destination()?.holderName }} · {{ store.destination()?.maskedPhone }}</p>
+    @if (store.error()) { <p class="notice" role="alert">{{ store.error() }}</p> }
     @if (store.deductedFees) {
-      <div class="notice">
-        <label for="grouping-payout-amount">Montant à retirer (FCFA)</label>
-        <input
-          id="grouping-payout-amount" type="number" inputmode="numeric" min="1" max="1000" step="1"
-          [value]="requestedAmount()"
-          [disabled]="store.busy()"
-          (input)="changeAmount($event)"
-        />
-        <p>Le montant doit être inférieur ou égal au solde disponible. Plafond pilote : 1 000 FCFA.</p>
-        <button gButton variant="secondary" [disabled]="store.busy()" (click)="calculateQuote()">
-          Calculer les frais
-        </button>
-      </div>
-    }
-    @if (store.deductedFees) {
+      <label for="payout-amount">Montant à retirer (FCFA)</label>
+      <input id="payout-amount" type="number" inputmode="numeric" min="1" [max]="maximum()" step="1" [value]="requestedAmount()" [disabled]="store.busy()" (input)="changeAmount($event)" />
+      <p>Maximum actuellement autorisé : {{ money(maximum()) }}. Le serveur revérifie les limites et le solde lors de la confirmation.</p>
+      <button gButton variant="secondary" [disabled]="store.busy() || maximum() <= 0" (click)="calculateQuote()">Calculer les frais</button>
       @if (store.quote(); as q) {
         <div class="notice" aria-label="Détail des frais de retrait SasPay">
-          <p>Montant retiré du solde : <strong>{{ money(q.grossAmount) }}</strong></p>
-          <p>Frais de retrait SasPay à votre charge : <strong>{{ money(q.providerFee) }}</strong></p>
-          <p>Net estimé reçu sur {{ method(q.method) }} :
-            <strong>{{ money(q.netAmount) }}</strong></p>
-          <p>Devis valable 3 minutes. En cas de changement des frais, aucun virement
-            ne sera lancé sans un nouveau devis.</p>
+          <p>Montant retiré du solde : <strong>{{ money(q.grossAmount, q.currency) }}</strong></p>
+          <p>Frais de retrait SasPay à votre charge : <strong>{{ money(q.providerFee, q.currency) }}</strong></p>
+          <p>Net attendu sur {{ method(q.method) }} : <strong>{{ money(q.netAmount, q.currency) }}</strong></p>
+          <p>{{ q.maskedPhone }} · Devis valable jusqu’au {{ date(q.expiresAt) }} (Dakar).</p>
+          <details><summary>Référence du devis</summary><p>{{ q.quoteId }}</p></details>
+          <p>Si les frais ou la destination changent, un nouveau devis est obligatoire.</p>
         </div>
-      } @else {
-        <p class="notice">Impossible de confirmer sans devis de frais SasPay.</p>
-      }
-    }
-    <div class="actions">
-      <button gButton [loading]="store.busy()"
-        [disabled]="store.deductedFees && !store.quote()"
-        (click)="confirm()">Confirmer le versement</button>
-      <button gButton variant="ghost" [disabled]="store.busy()" (click)="close()">Annuler</button>
-    </div>
-  } @else if (selectedDirect(); as direct) {
-    <h2>{{ store.deductedFees ? 'Retrait de la vente directe' : 'Recevoir ' + money(direct.availableForPayout) }}</h2>
-    <p>Vente directe {{ direct.orderNumber }} · {{ direct.provider }}</p>
-    <p>
-      {{ method(store.destination()?.method) }} · {{ store.destination()?.holderName }} ·
-      {{ store.destination()?.maskedPhone }}
-    </p>
-    <p>
-      Groupia revérifie les fonds, le bénéficiaire et les frais avant toute demande.
-      Le retrait réel nécessite un devis de frais accepté, une destination vérifiée et l'autorisation du fournisseur. Un pilote limité peut être activé séparément.
-    </p>
-    @if (store.deductedFees) {
-      <div class="notice">
-        <label for="direct-payout-amount">Montant à retirer (FCFA)</label>
-        <input
-          id="direct-payout-amount" type="number" inputmode="numeric" min="1" max="1000" step="1"
-          [value]="requestedAmount()"
-          [disabled]="store.busy()"
-          (input)="changeAmount($event)"
-        />
-        <p>Le montant doit être inférieur ou égal au solde disponible. Plafond pilote : 1 000 FCFA.</p>
-        <button gButton variant="secondary" [disabled]="store.busy()" (click)="calculateQuote()">
-          Calculer les frais
-        </button>
-      </div>
-    }
-    @if (store.deductedFees) {
-      @if (store.quote(); as q) {
-        <div class="notice" aria-label="Détail des frais de retrait SasPay">
-          <p>Montant retiré du solde : <strong>{{ money(q.grossAmount) }}</strong></p>
-          <p>Frais de retrait SasPay à votre charge : <strong>{{ money(q.providerFee) }}</strong></p>
-          <p>Net estimé reçu sur {{ method(q.method) }} :
-            <strong>{{ money(q.netAmount) }}</strong></p>
-          <p>Devis valable 3 minutes. En cas de changement des frais, aucun virement
-            ne sera lancé sans un nouveau devis.</p>
-        </div>
-      } @else {
-        <p class="notice">Impossible de confirmer sans devis de frais SasPay.</p>
-      }
-    }
-    <div class="actions">
-      <button gButton [loading]="store.busy()"
-        [disabled]="store.deductedFees && !store.quote()"
-        (click)="confirm()">Confirmer le versement</button>
-      <button gButton variant="ghost" [disabled]="store.busy()" (click)="close()">Annuler</button>
-    </div>
+      } @else { <p class="notice">Impossible de confirmer sans devis de frais SasPay.</p> }
+    } @else { <p>Montant demandé : {{ money(selected()?.availableForPayout ?? selectedDirect()?.availableForPayout) }}. Groupia revérifie les fonds avant le versement.</p> }
+    <div class="actions"><button gButton [loading]="store.busy()" [disabled]="store.deductedFees && !store.quote()" (click)="confirm()">Confirmer le versement</button><button gButton variant="ghost" [disabled]="store.busy()" (click)="close()">Annuler</button></div>
   }
 </dialog>

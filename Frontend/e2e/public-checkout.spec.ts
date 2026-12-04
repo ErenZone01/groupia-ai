@@ -9,6 +9,8 @@ async function publicApi(
     reconciliation?: boolean;
     nullUrl?: boolean;
     status?: string;
+    hosted?: boolean;
+    emailRequired?: boolean;
   } = {},
 ) {
   const state = {
@@ -28,6 +30,11 @@ async function publicApi(
     const reply = (json: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
     if (path === '/api/auth/refresh') return reply({ code: 'AUTH_REFRESH_INVALID' }, 401);
+    if (path === '/api/public/checkout/payment-policy') return reply({ provider: 'SASPAY', available: !!options.hosted, customerEmailRequired: options.emailRequired !== false });
+    if (path.endsWith('/checkout-preview')) return state.orderable ? reply({
+      currency: 'XOF', goodsSubtotal: state.price, platformFeeAmount: 300, initialShippingChargeAmount: 0,
+      initialAmountDue: state.price + 300, shippingLater: true, asOf: new Date().toISOString(),
+    }) : reply({ code: 'GROUPING_NOT_ORDERABLE', message: 'Le groupage est fermé.' }, 409);
     if (path === `/api/public/groupings/${publicId}`) {
       return reply({
         publicIdentifier: publicId,
@@ -87,7 +94,7 @@ async function publicApi(
     }
     expect(req.headers()['x-order-tracking-token']).toBe('private-tracking-test');
     if (path.endsWith('/payments')) {
-      expect(req.postDataJSON()).toEqual({ provider: 'SASPAY', payerEmail: 'cliente@example.com' });
+      expect(req.postDataJSON()).toEqual({ provider: 'SASPAY', ...(options.emailRequired === false ? {} : { payerEmail: 'cliente@example.com' }) });
       state.payments.push(req.headers()['idempotency-key']);
       return reply({
         id: 'internal-not-visible',
@@ -130,6 +137,8 @@ async function contact(page: Page) {
 }
 async function checkout(page: Page) {
   await page.getByRole('button', { name: 'Continuer vers le paiement' }).click();
+  await page.getByRole('checkbox', { name: 'J’accepte les articles et le total indiqué.' }).check();
+  await page.getByRole('button', { name: 'Confirmer ma commande' }).click();
   await expect(page).toHaveURL('/public/order');
 }
 for (const [width, theme] of [
@@ -197,6 +206,34 @@ test('groupage SasPay hébergé : redirection simulée et retour sans deuxième 
   await expect(page.getByRole('button', { name: 'Payer avec SasPay' })).toHaveCount(0);
   expect(state.payments).toHaveLength(1);
 });
+
+for (const emailRequired of [true, false]) {
+  test(`confirmation groupage V4.6 : email ${emailRequired ? 'requis' : 'facultatif'} avant récapitulatif, redirection directe`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await publicApi(page, { hosted: true, emailRequired });
+    await select(page); await contact(page);
+    if (emailRequired) {
+      await expect(page.getByRole('button', { name: 'Continuer vers le paiement' })).toBeDisabled();
+      await page.getByLabel('Email (requis pour le paiement)').fill('cliente@example.com');
+    }
+    await page.getByRole('button', { name: 'Continuer vers le paiement' }).click();
+    await expect(page.getByRole('heading', { name: 'Vérifiez votre commande' })).toBeVisible();
+    expect(state.checkouts).toHaveLength(0);
+    expect(state.payments).toHaveLength(0);
+    await expect(page.getByRole('button', { name: 'Confirmer et payer' })).toBeDisabled();
+    await noOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('checkout-recap-mobile.png'), fullPage: true });
+    await page.getByRole('checkbox', { name: 'J’accepte les articles et le total indiqué.' }).check();
+    await page.getByRole('button', { name: 'Confirmer et payer' }).click();
+    await expect(page).toHaveURL('https://checkout.saspay.me/checkout/synthetic');
+    expect(state.checkouts).toHaveLength(1);
+    expect(state.payments).toHaveLength(1);
+    expect(state.checkouts[0].body.contact.email).toBe(emailRequired ? 'cliente@example.com' : undefined);
+    await page.goto('/public/order');
+    await expect(page.getByRole('button', { name: 'Payer avec SasPay' })).toHaveCount(0);
+    expect(state.payments).toHaveLength(1);
+  });
+}
 
 test('adresse Sénégal : les listes dépendantes sont requises et soumises avec la commande', async ({ page }) => {
   const state = await publicApi(page);
@@ -281,8 +318,10 @@ test('double-clic checkout ne crée qu’une tentative', async ({ page }) => {
   const state = await publicApi(page);
   await select(page);
   await contact(page);
+  await page.getByRole('button', { name: 'Continuer vers le paiement' }).click();
+  await page.getByRole('checkbox', { name: 'J’accepte les articles et le total indiqué.' }).check();
   await page
-    .getByRole('button', { name: 'Continuer vers le paiement' })
+    .getByRole('button', { name: 'Confirmer ma commande' })
     .evaluate((button: HTMLButtonElement) => {
       button.click();
       button.click();
@@ -295,8 +334,11 @@ test('réseau perdu puis retry conserve Idempotency-Key', async ({ page }) => {
   await select(page);
   await contact(page);
   await page.getByRole('button', { name: 'Continuer vers le paiement' }).click();
+  await page.getByRole('checkbox', { name: 'J’accepte les articles et le total indiqué.' }).check();
+  await page.getByRole('button', { name: 'Confirmer ma commande' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await checkout(page);
+  await page.getByRole('button', { name: 'Confirmer ma commande' }).click();
+  await expect(page).toHaveURL('/public/order');
   expect(state.checkouts).toHaveLength(2);
   expect(state.checkouts[1].key).toBe(state.checkouts[0].key);
 });
@@ -323,7 +365,7 @@ test('fermeture entre coordonnées et checkout interdit le POST', async ({ page 
   await contact(page);
   state.orderable = false;
   await page.getByRole('button', { name: 'Continuer vers le paiement' }).click();
-  await expect(page.getByRole('alert')).toContainText('fermé');
+  await expect(page.getByRole('alert')).toContainText('Ce groupage ne reçoit plus de commandes.');
   expect(state.checkouts).toHaveLength(0);
 });
 for (const mode of ['reconciliation', 'nullUrl'] as const) {

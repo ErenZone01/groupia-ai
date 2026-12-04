@@ -1,4 +1,5 @@
 import { CommercialCancellationPanel } from './commercial-cancellation-panel';
+import { centralReturnQuery, centralPaymentLabel, centralPaymentTone, centralCommercialLabel } from './central-order-labels';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -10,10 +11,8 @@ import { apiMessage } from '../../core/http/api-error';
 import { ProductMediaApi } from '../catalog/product-media.api';
 import { OrdersApi } from './orders-api';
 import {
-  orderLabel,
   orderTone,
   orderDate,
-  paymentLabel,
   fulfillmentLabel,
   orderFilter,
   orderPage,
@@ -62,23 +61,24 @@ export class OrderDetailPage {
     return contact?.deliveryAddress ?? null;
   });
   readonly fromGroupage = computed(() =>
-    this.data()?.campaignId && this.query().get('campaignId') === this.data()?.campaignId
+    this.query().get('origin') !== 'central' && this.data()?.campaignId && this.query().get('campaignId') === this.data()?.campaignId
       ? this.data()!.campaignId
       : null,
   );
   readonly backLink = computed(() =>
     this.fromGroupage() ? ['/app/groupages', this.fromGroupage()!] : ['/app/orders'],
   );
-  readonly backQuery = computed(() => ({
+  readonly backQuery = computed(() => this.query().get('origin') === 'central' ? centralReturnQuery(this.query()) : ({
     status: orderFilter(this.query().get('status')) || null,
     page: orderPage(this.query().get('page')) || null,
     q: this.query().get('q'),
     ...(this.fromGroupage() ? { tab: 'orders' } : {}),
   }));
-  readonly status = orderLabel;
+  readonly status = centralCommercialLabel;
+  readonly financialLabel = centralPaymentLabel;
+  readonly financialTone = centralPaymentTone;
   readonly tone = orderTone;
   readonly date = orderDate;
-  readonly payment = paymentLabel;
   readonly fulfillment = fulfillmentLabel;
   readonly money = money;
 

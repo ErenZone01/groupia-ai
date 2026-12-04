@@ -3,6 +3,7 @@
 
 import { CampaignSettlement } from '../models/campaign-settlement';
 import { DirectSettlement } from '../models/direct-settlement';
+import { PayoutPolicyView } from '../models/payout-policy-view';
 export interface MerchantBalance {
   availableForPayout?: number;
   campaigns?: Array<CampaignSettlement>;
@@ -16,6 +17,7 @@ export interface MerchantBalance {
   grossMerchantCollections?: number;
   merchantPayouts?: number;
   payoutFeePolicy?: string;
+  payoutPolicy?: PayoutPolicyView;
   platformFees?: number;
   platformFundedRefunds?: number;
   providerAvailable?: boolean;

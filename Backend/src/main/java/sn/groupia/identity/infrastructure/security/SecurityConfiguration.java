@@ -154,6 +154,7 @@ class SecurityConfiguration {
                                     .permitAll()
                                     .requestMatchers(
                                             HttpMethod.GET,
+                                            "/api/public/checkout/payment-policy",
                                             "/api/public/groupings/*",
                                             "/api/public/direct-stores/*",
                                             "/api/public/direct-stores/*/delivery-policy",
@@ -163,6 +164,7 @@ class SecurityConfiguration {
                                     .requestMatchers(
                                             HttpMethod.POST,
                                             "/api/public/groupings/*/checkout",
+                                            "/api/public/groupings/*/checkout-preview",
                                             "/api/public/direct-stores/*/quote",
                                             "/api/public/direct-stores/*/reverse-geocode",
                                             "/api/public/direct-stores/*/delivery-coverage",

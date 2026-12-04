@@ -7,6 +7,9 @@ import { ORDER_TRACKING_TOKEN } from '../../core/http/order-tracking.interceptor
 @Injectable({ providedIn: 'root' })
 export class PublicOrderApi {
   private readonly api = inject(OrderingControllerService);
+  preview(id: string, body: CheckoutCommand) {
+    return this.api.previewGroupingCheckout({ publicIdentifier: id, body }).pipe(timeout(20000));
+  }
   checkout(id: string, key: string, body: CheckoutCommand) {
     // OpenAPI documents 201 OrderReceipt and 200 OrderReplay; the generator selects only 200.
     return this.api.checkout$Response({ publicIdentifier: id, 'Idempotency-Key': key, body }).pipe(

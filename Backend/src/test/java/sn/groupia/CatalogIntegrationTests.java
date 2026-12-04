@@ -385,6 +385,98 @@ class CatalogIntegrationTests {
         perform(get(base() + "?status=UNKNOWN")).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void searchCoversEntireCatalogueWithStablePaginationVariantsAndStatusCounts() throws Exception {
+        var archived = create(Map.of("name", "Article 00"));
+        perform(post(base() + "/" + id(archived) + "/archive"), version(archived))
+                .andExpect(status().isOk());
+        for (int i = 1; i <= 22; i++) create(Map.of("name", "Article %02d".formatted(i)));
+        UUID another = organization(token, "Autre catalogue");
+        perform(post(base(another)), Map.of("name", "Article étranger"))
+                .andExpect(status().isCreated());
+        var first =
+                body(
+                        perform(get(base() + "/search").param("sort", "NAME"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.items", hasSize(20)))
+                                .andExpect(jsonPath("$.totalElements").value(23))
+                                .andExpect(jsonPath("$.totalPages").value(2))
+                                .andExpect(jsonPath("$.activeCount").value(22))
+                                .andExpect(jsonPath("$.archivedCount").value(1))
+                                .andExpect(
+                                        jsonPath("$.items[0].variants[0].canonicalVariantKey")
+                                                .value("DEFAULT"))
+                                .andReturn());
+        var second =
+                body(
+                        perform(get(base() + "/search").param("sort", "NAME").param("page", "1"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.items", hasSize(3)))
+                                .andExpect(jsonPath("$.items[0].name").value("Article 20"))
+                                .andReturn());
+        var ids = new HashSet<String>();
+        first.get("items").forEach(p -> assertThat(ids.add(p.get("id").asText())).isTrue());
+        second.get("items").forEach(p -> assertThat(ids.add(p.get("id").asText())).isTrue());
+        perform(get(base() + "/search").param("query", "Article 22"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+        perform(get(base() + "/search").param("status", "ARCHIVED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.allCount").value(23));
+        perform(get(base() + "/search").param("page", "999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(23));
+    }
+
+    @Test
+    void searchUsesLiteralTextAndFindsSkuAndVariantValuesWithoutDuplicates() throws Exception {
+        var variant = variant(Map.of("couleur", "Bleu cobalt", "taille", "M"));
+        variant.put("sku", "RARE-42");
+        create(
+                Map.of(
+                        "name",
+                        "Coton 100%",
+                        "description",
+                        "Série spéciale",
+                        "variants",
+                        List.of(variant, variant(Map.of("taille", "L")))));
+        create(Map.of("name", "Uni"));
+        for (String query : List.of("100%", "cObAlT", "rare-42", "série spéciale")) {
+            perform(get(base() + "/search").param("query", query))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.items[0].variants", hasSize(2)));
+        }
+        perform(get(base() + "/search").param("query", "_"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        perform(get(base() + "/search").param("sort", "VARIANTS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].name").value("Coton 100%"));
+        for (String parameter : List.of("sort", "status")) {
+            perform(get(base() + "/search").param(parameter, "UNKNOWN"))
+                    .andExpect(status().isBadRequest());
+        }
+        perform(get(base() + "/search").param("query", "x".repeat(161)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void searchRequiresAuthenticationAndOrganizationPermission() throws Exception {
+        mvc.perform(get(base() + "/search")).andExpect(status().isUnauthorized());
+        String stranger = token(account("+221779999999"));
+        mvc.perform(get(base() + "/search").header("Authorization", "Bearer " + stranger))
+                .andExpect(status().isForbidden());
+        jdbc.update(
+                "update organization_members set role = 'VIEWER' where organization_id = ?",
+                organizationId);
+        perform(get(base() + "/search")).andExpect(status().isOk());
+        jdbc.update("delete from organization_members where organization_id = ?", organizationId);
+        perform(get(base() + "/search")).andExpect(status().isForbidden());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"OWNER", "MANAGER"})
     void writersCanExecuteTheWholeCatalogueWorkflow(String role) throws Exception {

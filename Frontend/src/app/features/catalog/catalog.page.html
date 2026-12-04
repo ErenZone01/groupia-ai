@@ -1,8 +1,7 @@
 <header class="catalog-header">
   <div class="heading-copy">
-    <p class="eyebrow">Catalogue de la boutique</p>
-    <h1>Vos produits</h1>
-    <p class="heading-subtitle">Organisez votre catalogue. Retrouvez chaque produit en quelques secondes.</p>
+    <h1>Catalogue</h1>
+    <p class="heading-subtitle">Produits et variantes, pour vos deux modes de vente.</p>
   </div>
   <button gButton class="create-product" (click)="openCreate()">
     <g-icon name="plus" /> Ajouter un produit
@@ -13,8 +12,8 @@
   <aside class="catalog-help" aria-label="À propos du catalogue">
     <g-icon name="info" />
     <div>
-      <strong>Un produit, plusieurs groupages</strong>
-      <p>Les variantes et photos appartiennent au catalogue. Le prix de vente se définit dans chaque offre de groupage.</p>
+      <strong>Un catalogue pour toutes vos ventes</strong>
+      <p>Les variantes et photos appartiennent au produit. Les prix et stocks se définissent dans vos offres directes ou vos groupages.</p>
     </div>
     <button type="button" class="dismiss" aria-label="Masquer le conseil" (click)="helpVisible.set(false)">×</button>
   </aside>
@@ -25,35 +24,18 @@
   <button gButton variant="secondary" (click)="loadMedia()">Recharger les images</button>
 }
 
-@if (store.loading()) {
-  <div class="catalog-loading" aria-label="Chargement des produits">
-    <g-skeleton /><g-skeleton />
-  </div>
-} @else if (store.error()) {
-  <p role="alert" class="form-error">{{ store.error() }}</p>
-  <button gButton (click)="load()">Réessayer</button>
-} @else if (!store.products().length) {
-  <g-empty-state title="Votre catalogue commence ici"
-    description="Ajoutez votre premier produit pour préparer un groupage." icon="box" />
-} @else {
-  <section class="catalog-content" aria-label="Parcourir les produits">
-    <div class="catalog-stats" aria-label="Résumé des produits sur cette page">
-      <div class="catalog-stat"><span>Produits</span><strong>{{ counts().all }}</strong></div>
-      <div class="catalog-stat"><span>Actifs</span><strong>{{ counts().active }}</strong></div>
-      <div class="catalog-stat"><span>Archivés</span><strong>{{ counts().archived }}</strong></div>
-    </div>
-
+  <section class="catalog-content" aria-label="Parcourir les produits" [attr.aria-busy]="store.loading()">
     <div class="catalog-toolbar">
       <div class="catalog-search-wrap">
         <g-icon name="search" />
-        <label class="sr-only" for="catalog-search">Rechercher un produit sur cette page</label>
-        <input id="catalog-search" type="search" autocomplete="off"
+        <label class="sr-only" for="catalog-search">Rechercher un produit</label>
+        <input id="catalog-search" type="search" autocomplete="off" maxlength="160"
           placeholder="Rechercher un produit…" [value]="search()"
-          (input)="search.set($any($event.target).value); showAll.set(false)" />
+          (input)="changeSearch($any($event.target).value)" />
       </div>
       <label class="catalog-sort-label">
-        <span class="sr-only">Trier les produits de cette page</span>
-        <select aria-label="Trier les produits de cette page"
+        <span class="sr-only">Trier les produits</span>
+        <select aria-label="Trier les produits"
           [value]="sort()" (change)="changeSort($any($event.target).value)">
           <option value="recent">Plus récents</option>
           <option value="oldest">Plus anciens</option>
@@ -63,7 +45,7 @@
       </label>
     </div>
 
-    <nav class="status-filters" aria-label="Filtrer les produits de cette page">
+    <nav class="status-filters" aria-label="Filtrer les produits">
       <button type="button" [class.active]="filter() === 'all'"
         [attr.aria-pressed]="filter() === 'all'" (click)="setFilter('all')">
         Tous <span>{{ counts().all }}</span>
@@ -77,17 +59,14 @@
         Archivés <span>{{ counts().archived }}</span>
       </button>
     </nav>
-    <p class="filter-scope">Recherche, filtres et tri sur les produits de la page affichée.</p>
-
-    <div class="catalog-list-heading">
-      <div>
-        <h2>Parcourir le catalogue</h2>
-        <p>Miniatures, variantes et gestion des photos</p>
-      </div>
-      <span>{{ visibleProducts().length }} sur {{ matchingProducts().length }} produit(s) de cette page</span>
-    </div>
-
-    @if (matchingProducts().length) {
+    @if (store.loading()) {
+      <div class="catalog-loading" role="status" aria-label="Chargement des produits"><g-skeleton /><g-skeleton /></div>
+    } @else if (store.error()) {
+      <p role="alert" class="form-error">{{ store.error() }}</p><button gButton (click)="load()">Réessayer</button>
+    } @else if (!counts().all && !search().trim()) {
+      <g-empty-state title="Votre catalogue commence ici" description="Ajoutez un produit pour préparer une offre directe ou un groupage." icon="box" />
+    } @else if (visibleProducts().length) {
+      <p class="filter-scope" role="status">{{ store.totalElements() }} produit(s) · {{ visibleProducts().length }} affiché(s)</p>
       <div class="catalog-product-grid">
         @for (product of visibleProducts(); track product.id) {
           <article class="catalog-product">
@@ -156,23 +135,14 @@
           </article>
         }
       </div>
-      @if (matchingProducts().length > 6) {
-        <button gButton variant="secondary" class="show-products"
-          [attr.aria-expanded]="showAll()"
-          (click)="showAll.set(!showAll())">
-          {{ showAll() ? 'Réduire la liste' : 'Voir les autres produits (' + (matchingProducts().length - 6) + ')' }}
-          <span aria-hidden="true">{{ showAll() ? '⌃' : '⌄' }}</span>
-        </button>
-      }
     } @else {
       <div class="catalog-no-results">
-        <h3>Aucun produit correspondant sur cette page</h3>
+        <h3>Aucun produit correspondant</h3>
         <p>Essayez un autre nom ou changez de filtre.</p>
         <button gButton variant="secondary" (click)="resetFilters()">Effacer les filtres</button>
       </div>
     }
   </section>
-}
 @if (store.totalPages() > 1) {
   <nav class="catalog-pagination" aria-label="Pages du catalogue">
     <button gButton variant="secondary"
@@ -222,7 +192,7 @@
       <p class="eyebrow">Retirer un produit du catalogue actif</p>
       <h2>Archiver ce produit ?</h2>
       <p class="archive-product-name">{{ selected.name }}</p>
-      <p>L’archivage retire ce produit des nouvelles offres de groupage.
+      <p>L’archivage retire ce produit des nouvelles offres directes et de groupage.
         Il reste consultable dans « Archivés », et les commandes historiques sont conservées.</p>
       <p class="archive-warning"><strong>Important :</strong> ce produit peut être
         restauré ultérieurement. Aucune suppression définitive n’est effectuée.</p>
@@ -253,8 +223,8 @@
       <p>Le produit et ses variantes encore actives redeviendront disponibles dans le catalogue.
         Les données et commandes passées sont conservées.</p>
       <p class="archive-warning"><strong>Attention :</strong> les anciennes offres encore
-        actives dans des groupages ouverts peuvent redevenir visibles aux clientes.
-        Vérifiez les groupages concernés après la restauration.</p>
+        actives dans des groupages ouverts ou en vente directe peuvent redevenir visibles aux clientes.
+        Vérifiez les offres concernées après la restauration.</p>
       @if (restoreError()) {
         <p class="form-error" role="alert">{{ restoreError() }}</p>
         <button gButton variant="secondary" type="button" [disabled]="restoreBusy()"

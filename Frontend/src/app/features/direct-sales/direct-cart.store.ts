@@ -18,16 +18,18 @@ export class DirectCartStore {
     this.items.set([]);
   }
 
-  add(shopId: string, offerId: string) {
+  add(shopId: string, offerId: string, quantity = 1): boolean {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) return false;
     this.forShop(shopId);
     const items = this.items();
     const existing = items.find((item) => item.offerId === offerId);
-    if (existing && existing.quantity >= 100) return;
-    if (!existing && items.length >= 20) return;
+    if (existing && existing.quantity + quantity > 100) return false;
+    if (!existing && items.length >= 20) return false;
     this.items.set(existing
       ? items.map((item) => item.offerId === offerId
-        ? { ...item, quantity: item.quantity + 1 } : item)
-      : [...items, { offerId, quantity: 1 }]);
+        ? { ...item, quantity: item.quantity + quantity } : item)
+      : [...items, { offerId, quantity }]);
+    return true;
   }
 
   setQuantity(shopId: string, offerId: string, quantity: number) {

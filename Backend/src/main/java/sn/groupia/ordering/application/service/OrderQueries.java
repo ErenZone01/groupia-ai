@@ -3,6 +3,7 @@ package sn.groupia.ordering.application.service;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import sn.groupia.ordering.api.dto.*;
 import sn.groupia.ordering.domain.model.OrderStatus;
@@ -20,6 +21,7 @@ public class OrderQueries {
     private final CheckoutSecrets secrets;
     private final Clock clock;
     private final sn.groupia.grouping.api.GroupingProgressQueries progress;
+    private final sn.groupia.payment.api.MerchantOrderPayments merchantPayments;
 
     OrderQueries(
             Orders orders,
@@ -28,7 +30,9 @@ public class OrderQueries {
             Clock clock,
             sn.groupia.grouping.api.GroupingProgressQueries progress,
             sn.groupia.shipping.api.ShippingAssessments shipping,
-            ShippingFinance finance) {
+            ShippingFinance finance,
+            sn.groupia.payment.api.MerchantOrderPayments merchantPayments) {
+        this.merchantPayments = merchantPayments;
         this.finance = finance;
         this.shipping = shipping;
         this.orders = orders;
@@ -38,9 +42,7 @@ public class OrderQueries {
         this.progress = progress;
     }
 
-    @Transactional(
-            readOnly = true,
-            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public OrderTrackingView track(String token) {
         if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) {
             throw trackingInvalid();
@@ -58,14 +60,24 @@ public class OrderQueries {
                 order.getPickedUpAt());
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public OrganizerOrderView get(UUID org, UUID id) {
         access.requirePermission(org, OrganizationPermission.VIEW_ORDERS);
-        return OrderViews.organizer(
+        var order =
                 orders.find(org, id)
                         .orElseThrow(
                                 () ->
                                         new ApiException(
-                                                404, "ORDER_NOT_FOUND", "Commande introuvable.")));
+                                                404, "ORDER_NOT_FOUND", "Commande introuvable."));
+        var target = sn.groupia.payment.api.PaymentTarget.order(id);
+        var indicator =
+                merchantPayments
+                        .summarize(org, java.util.Set.of(target), clock.instant())
+                        .getOrDefault(
+                                target,
+                                new sn.groupia.payment.api.MerchantOrderPayments.Indicator(
+                                        null, null));
+        return OrderViews.organizer(order, indicator);
     }
 
     public OrderPage list(UUID org, UUID campaign, String status, int page, int size) {

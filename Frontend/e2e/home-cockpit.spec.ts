@@ -21,8 +21,9 @@ for (const width of [360, 390, 430, 768, 1024, 1280, 1440])
       await page.goto('/app/accueil');
       const priority = page.getByRole('link', { name: /Reprendre le brouillon/ });
       await expect(priority).toBeVisible();
-      expect((await priority.boundingBox())!.y).toBeLessThan(600);
-      await expect(page.getByText('Sélection à préparer', { exact: true })).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'Gérer mes offres' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Gérer mes groupages' })).toBeVisible();
+      await expect(priority).toContainText('Sélection à préparer');
       await expect(page.locator('g-sales-chart')).toHaveCount(0);
       await expect(page.locator('g-stat-card')).toHaveCount(0);
       await priority.focus();
@@ -37,17 +38,16 @@ for (const width of [360, 390, 430, 768, 1024, 1280, 1440])
       await expect(page).toHaveURL(new RegExp('/app/groupages/' + group.id + '$'));
     });
   }
-test('Accueil mobile V3.4 : actions, repères, groupages, activité, commandes dans cet ordre', async ({
+test('Accueil mobile V4.6 : activité, deux modes de vente, priorités et commandes', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
   await page.goto('/app/accueil');
   const sections = [
+    '.activity',
+    '.sales-grid',
     '.priorities',
-    '.operational-snapshot',
-    '.campaigns',
-    '.activity-preview',
     '.recent-panel',
   ];
   let previous = -1;
@@ -58,24 +58,24 @@ test('Accueil mobile V3.4 : actions, repères, groupages, activité, commandes d
     expect(position, selector + ' doit suivre la section précédente').toBeGreaterThan(previous);
     previous = position;
   }
-  await expect(page.locator('.snapshot-card')).toHaveCount(2);
+  await expect(page.locator('.sale-card')).toHaveCount(2);
   await expect(page.locator('.mini-chart .mini-column')).toHaveCount(3);
-  await expect(page.getByText('Parmi les 20 derniers groupages', { exact: true })).toBeVisible();
+  await expect(page.getByText('Aperçu des 20 derniers groupages.', { exact: false })).toBeVisible();
   await expect(page.locator('g-sales-chart')).toHaveCount(0);
   await noOverflow(page);
 });
 
-test('Accueil vide V3.4 : démarrage guidé sans indicateurs ni sections commerciales fictives', async ({
+test('Accueil sans groupage : catalogue et deux parcours de vente restent accessibles', async ({
   page,
 }) => {
   const state = await setup(page);
   state.groups = [];
   state.products = [];
   await page.goto('/app/accueil');
-  await expect(page.getByRole('heading', { name: 'Votre premier groupage commence ici' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Préparer mon catalogue' })).toBeVisible();
-  await expect(page.locator('.operational-snapshot, .activity-preview, .recent-panel')).toHaveCount(0);
-  await expect(page.locator('.mini-chart')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Préparer vos ventes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ajouter vos produits au catalogue' })).toBeVisible();
+  await expect(page.locator('.activity, .recent-panel')).toHaveCount(2);
+  await expect(page.locator('.sale-card')).toHaveCount(2);
   await noOverflow(page);
 });
 
@@ -93,7 +93,7 @@ test('Accueil → Statistiques : un appel agrégé par page et aucun chargement 
       calls.push(req.url());
   });
   await page.goto('/app/accueil');
-  await expect(page.locator('.preview-values')).toBeVisible();
+  await expect(page.locator('.metrics')).toBeVisible();
   expect(calls).toHaveLength(3);
   expect(calls.some((url) => url.endsWith('months=3'))).toBe(true);
   expect(calls.some((url) => url.includes('orders?page=0&size=3'))).toBe(true);
@@ -113,16 +113,16 @@ test('boutique sans groupage : onboarding réel, catalogue borné, pas de faux z
   state.groups = [];
   state.products = [];
   await page.goto('/app/accueil');
-  await expect(page.getByRole('link', { name: /Préparer mon catalogue/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ajouter vos produits au catalogue' })).toBeVisible();
   expect(state.calls.filter((c) => c.path.endsWith('/products'))).toHaveLength(1);
-  await expect(page.locator('.priorities')).toHaveCount(0);
+  await expect(page.locator('.priority-row')).toHaveCount(0);
   await page.route('**/grouping-campaigns?*', (r) => r.fulfill({ status: 503, json: {} }));
   await page.reload();
   await expect(page.getByRole('alert').first()).toContainText('groupages');
-  await expect(page.getByText('Votre premier groupage commence ici', { exact: true })).toHaveCount(
+  await expect(page.getByText('Préparer vos ventes', { exact: true })).toHaveCount(
     0,
   );
-  await expect(page.locator('.preview-values')).toBeVisible();
+  await expect(page.locator('.metrics')).toBeVisible();
 });
 test('groupage publié sans identifiant et distribution sans permission : aucune priorité inventée', async ({
   page,
@@ -133,7 +133,7 @@ test('groupage publié sans identifiant et distribution sans permission : aucune
     { ...group, id: secondId, status: 'ARRIVED' },
   ];
   await page.goto('/app/accueil');
-  await expect(page.locator('.campaign-row')).toHaveCount(2);
+  await expect(page.getByText('Aucune action repérée parmi vos groupages récents.')).toBeVisible();
   await expect(page.locator('.priority-row')).toHaveCount(0);
   await expect(page.getByText('Tout est à jour pour l’instant', { exact: true })).toHaveCount(0);
 });
@@ -152,7 +152,7 @@ test('changement de boutique pendant chargement : les trois réponses anciennes 
   await expect(page.getByText('Chargement des groupages…')).toBeVisible();
   await page.getByRole('link', { name: 'Ouvrir ma boutique' }).click();
   await page.getByLabel('Changer de boutique').selectOption('77777777-7777-4777-8777-777777777777');
-  await expect(page.locator('.shop-name')).toHaveText('Deuxième boutique');
+  await expect(page.locator('.welcome')).toContainText('Deuxième boutique');
   releases.forEach((resolve) => resolve());
   await expect(page.getByText('ANCIENNE BOUTIQUE CONFIDENTIELLE')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Reprendre le brouillon/ })).toBeVisible();
@@ -167,7 +167,7 @@ test('expiration sur les groupages : aucune priorité ni donnée après perte de
   });
   await page.goto('/app/accueil');
   await expect(page).toHaveURL(/connexion/);
-  await expect(page.locator('.priority-row, .preview-values, g-recent-orders')).toHaveCount(0);
+  await expect(page.locator('.priority-row, .metrics, g-recent-orders')).toHaveCount(0);
 });
 test('déconnexion durant un chargement : aucune réponse tardive visible', async ({ page }) => {
   await setup(page);
@@ -181,7 +181,7 @@ test('déconnexion durant un chargement : aucune réponse tardive visible', asyn
   await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
   await expect(page).toHaveURL(/connexion/);
   release();
-  await expect(page.locator('.priority-row, .preview-values, g-recent-orders')).toHaveCount(0);
+  await expect(page.locator('.priority-row, .metrics, g-recent-orders')).toHaveCount(0);
 });
 
 test('recherche desktop : Statistiques est une destination réelle', async ({ page }) => {

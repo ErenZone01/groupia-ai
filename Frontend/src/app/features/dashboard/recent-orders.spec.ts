@@ -13,17 +13,17 @@ describe('Commandes récentes du tableau de bord', () => {
       {
         id: 'first',
         orderNumber: 'GRP-002',
-        initialAmountDue: 12000,
+        amount: 12000, type: 'DIRECT', amountScope: 'TOTAL',
         currency: 'XOF',
-        status: 'PENDING_PAYMENT',
+        initialPaymentStatus: 'PENDING',
         placedAt: '2026-10-20T10:00:00Z',
       },
       {
         id: 'second',
         orderNumber: 'GRP-001',
-        initialAmountDue: 5000,
+        amount: 5000, type: 'GROUPING', amountScope: 'INITIAL',
         currency: 'XOF',
-        status: 'CONFIRMED',
+        initialPaymentStatus: 'SETTLED',
       },
     ]);
     fixture.detectChanges();
@@ -33,13 +33,13 @@ describe('Commandes récentes du tableau de bord', () => {
       'GRP-001',
     ]);
     expect(Array.from(el.querySelectorAll('g-badge')).map((n) => n.textContent)).toEqual([
-      'En attente',
-      'Payée',
+      'En attente de paiement',
+      'Paiement confirmé',
     ]);
     expect(el.querySelector('.summary strong')?.textContent?.replace(/\s/g, '')).toBe(
       '12000F CFA'.replace(/\s/g, ''),
     );
-    expect(el.querySelector('a')?.getAttribute('href')).toBe('/app/orders/first');
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('/app/vente-directe/commandes/first');
     expect(el.querySelector('a')?.getAttribute('aria-label')).toBe('Voir la commande GRP-002');
   });
   it('ne fabrique ni montant ni lien lorsque les données sont absentes', () => {
@@ -48,7 +48,7 @@ describe('Commandes récentes du tableau de bord', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.summary strong')?.textContent).toBe('—');
-    expect(el.textContent).toContain('Statut indisponible');
+    expect(el.textContent).toContain('Paiement non renseigné');
     expect(el.querySelector('a')).toBeNull();
   });
 });

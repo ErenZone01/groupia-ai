@@ -9,6 +9,14 @@
   </a>
 </header>
 
+<div class="groupage-filters">
+  <label for="groupage-status">Étape du groupage</label>
+  <select id="groupage-status" [ngModel]="status()" (ngModelChange)="filter($event)">
+    <option value="">Tous les groupages</option>
+    @for (value of statuses; track value) { <option [value]="value">{{ statusLabel(value) }}</option> }
+  </select>
+</div>
+
 <section class="groupages-content" aria-label="Liste de vos groupages" [attr.aria-busy]="loading()">
   @if (loading()) {
     <div class="loading-list">
@@ -25,12 +33,17 @@
   } @else if (data(); as listing) {
     @if (listing.totalElements === 0 || (!listing.items?.length && !listing.page)) {
       <div class="empty-wrap">
+        @if (status()) {
+          <g-empty-state title="Aucun groupage à cette étape" description="Choisissez une autre étape pour retrouver vos groupages." icon="group" />
+          <button gButton variant="secondary" (click)="filter('')">Voir tous les groupages</button>
+        } @else {
         <g-empty-state
           title="Votre premier groupage vous attend"
           description="Commencez par réunir vos produits et définir vos conditions. Vous pourrez ensuite publier et partager votre sélection."
           icon="group"
         />
         <p class="empty-help">Pour démarrer, utilisez le bouton « Créer un groupage » ci-dessus.</p>
+        }
       </div>
     } @else {
       <div class="list-header">
@@ -40,7 +53,7 @@
         </div>
         @if (listing.totalElements !== undefined) {
           <span class="list-total">
-            {{ listing.totalElements }} groupage{{ listing.totalElements === 1 ? '' : 's' }} au total
+            {{ listing.totalElements }} groupage{{ listing.totalElements === 1 ? '' : 's' }} {{ status() ? 'à cette étape' : 'au total' }}
           </span>
         }
       </div>

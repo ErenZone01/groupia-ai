@@ -37,7 +37,7 @@ li:last-child {
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
-time {
+time, .reference>span, .summary>small {
   font-size: var(--text-xs);
   color: var(--muted);
 }

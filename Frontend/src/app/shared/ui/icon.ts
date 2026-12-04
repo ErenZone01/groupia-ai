@@ -1,5 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 const paths: Record<string, string[]> = {
+  settings: ['M4 7h16M4 17h16', 'M8 4v6M16 14v6'],
+  truck: ['M3 5h11v12H3zM14 9h4l3 4v4h-7', 'M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0'],
   home: ['m3 10 9-7 9 7', 'M5 9v12h5v-7h4v7h5V9'],
   bag: ['M5 7h14l2 14H3L5 7Z', 'M9 8V6a3 3 0 0 1 6 0v2'],
   group: ['m3 7 9-4 9 4-9 4-9-4Z', 'm3 12 9 4 9-4', 'm3 17 9 4 9-4'],

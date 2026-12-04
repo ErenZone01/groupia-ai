@@ -11,4 +11,6 @@ public record OrganizerOrderView(
         CustomerContact customerContactSnapshot,
         OrderReceipt order,
         long version,
-        Map<Integer, UUID> productIdsByLineNumber) {}
+        Map<Integer, UUID> productIdsByLineNumber,
+        sn.groupia.payment.api.PaymentOperationalStatus initialPaymentStatus,
+        sn.groupia.payment.api.PaymentOperationalStatus shippingPaymentStatus) {}
